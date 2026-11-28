@@ -31,7 +31,11 @@ SCENES = {
     "title": (102.0, 112.0, "eevee"),
 }
 # Stock: (name, Pexels id, film start, film end, in-point in the clip)
-STOCK = [("water", 16478161, 18.0, 30.0, 0.2)]           # rain on water, close up
+# (name, Pexels id, film start, film end, in-point in the clip[, white in nits / 100, cool grade])
+STOCK = [("water", 16478161, 18.0, 30.0, 0.2),            # rain on water, close up
+         ("meadow", 15204084, 65.0, 69.0, 4.5, 0.9, False),     # out of the gorge: low and fast over green grass
+         ("mist", 28701877, 69.0, 73.0, 0.8, 0.9, False),       # green mountains in cloud
+         ("peaks", 10976054, 73.0, 77.0, 10.0, 0.9, False)]     # snow on the peaks, where rivers start; then up to orbit
 # Candidate water clips and how their drops land (for tools/stock_events.py): (Pexels id, in-point, mode)
 WATER_CANDIDATES = [(16392053, 4.0, "point"), (16478161, 0.2, "novel")]
 
@@ -48,10 +52,9 @@ SPEAKER_DIST = 2.2                              # metres from the seat, for draw
 # 18-30 s: rain (stock water), building to a downpour
 RAIN = (23.0, 36.0)                             # overhead rain builds after the close-up drops
 WATER_EVENTS = "stock-events/water.json"        # impacts found in the water clip (tools/stock_events.py)
-# 30-42 s: storm. Stock lightning (a wide real sky) until STORM_RENDER, then rendered cloud with strikes:
-# (time, azimuth deg, elevation deg); thunder rolls towards the back after each. The 38.7 s strike is overhead.
-STORM_RENDER = 34.5
-STRIKES = [(35.4, -40, 40), (38.7, 5, 80), (40.6, 42, 34)]
+# 30-42 s: storm, rendered: where rain comes from. Strikes: (time, azimuth deg, elevation deg); thunder rolls towards
+# the back after each. The 38.7 s strike is overhead. (The free stock lightning clips scouted were too dark to use.)
+STRIKES = [(31.0, -30, 38), (33.4, 28, 52), (36.0, -58, 30), (38.7, 5, 80), (40.6, 42, 34)]
 CUT_TO_BLACK = 42.0                             # picture and sound cut to nothing
 # 42-50 s: one drop
 DROP_FALL = (43.4, 46.0)

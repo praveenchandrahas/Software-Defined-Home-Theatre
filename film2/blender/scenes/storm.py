@@ -85,10 +85,10 @@ def build(sc):
         # a dim afterglow inside the cloud while the thunder rolls
         ag = bpy.data.lights.new("glow%d" % i, "POINT"); ag.shadow_soft_size = 8; ag.color = (0.6, 0.7, 1.0)
         go = C.link(bpy.data.objects.new("glow%d" % i, ag), sc); go.location = top + Vector((0, 6, 1))
-        for f, en in [(f0 - 1, 0), (f0 + 3, 9000), (f0 + 40, 0)]:
+        for f, en in [(f0 - 1, 0), (f0 + 3, 14000), (f0 + 30, 5000), (f0 + 70, 0)]:   # the cloud stays lit a while
             ag.energy = en
             ag.keyframe_insert("energy", frame=f)
-    moon = bpy.data.lights.new("moon", "SUN"); moon.energy = 0.03; moon.color = (0.6, 0.7, 1.0)
+    moon = bpy.data.lights.new("moon", "SUN"); moon.energy = 0.12; moon.color = (0.6, 0.7, 1.0)
     mo = C.link(bpy.data.objects.new("moon", moon), sc); mo.rotation_euler = (C.deg(40), 0, C.deg(30))
     cam = C.camera(sc, tuple(CAM), (0, 60, 18), lens=18)
     C.key(cam, 1, location=tuple(CAM)); C.key(cam, n, location=(0.5, 2.0, 2.4))

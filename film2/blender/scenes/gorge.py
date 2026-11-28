@@ -1,7 +1,7 @@
 """River gorge (50-65 s): the drop has landed in a river; we fly low and fast down a slot canyon the water has cut,
 sandstone walls lit from the strip of sky above, the river dark and glossy under us. Rock fins and a chockstone
-pass close on the left, the right and overhead (the sound's Doppler passes). Near the end the walls fall away
-and the camera climbs out over green land into daylight, for the cut to the valleys."""
+pass close on the left, the right and overhead (the sound's Doppler passes). Near the end the walls part
+and the picture fills with daylight, which the cut to the valleys comes out of."""
 import math
 import random
 
@@ -22,12 +22,17 @@ def centre_x(y):
     return 6.0 * math.sin(y / 45.0) + 2.5 * math.sin(y / 17.0 + 1.0)
 
 
+Y_END = T.GORGE_SPEED * (T.SCENES["gorge"][1] - T.CANYON_ENTRY) + 25.0   # the walls stop just past the last frame
+
+
 def top_at(y):
-    """Wall height: full depth along the gorge, falling away towards open land at the end."""
-    a, b = L - 30.0, L + 70.0
-    if y <= a:
-        return TOP
-    return max(1.5, TOP * (1 - (min(y, b) - a) / (b - a)) ** 1.6)
+    return TOP
+
+
+def opening(y):
+    """At the end the walls part into daylight: extra half-width in metres."""
+    y0 = T.GORGE_SPEED * (64.0 - T.CANYON_ENTRY)                 # the last second
+    return 0.0 if y < y0 else 0.02 * (y - y0) ** 2
 
 
 PASS_Y = [(T.GORGE_SPEED * (tp - T.CANYON_ENTRY), side) for tp, side in T.PASSES]
@@ -44,8 +49,7 @@ def jut(side, y, z):
 
 def cam_pos(t):
     y = T.GORGE_SPEED * (t - T.CANYON_ENTRY)
-    climb = max(0.0, t - T.GORGE_EXIT[0])
-    return Vector((centre_x(y), y, 1.9 + 0.25 * math.sin(t * 1.3) + 5.0 * climb * climb))
+    return Vector((centre_x(y), y, 1.9 + 0.25 * math.sin(t * 1.3)))
 
 
 def rock_material():
@@ -57,13 +61,13 @@ def rock_material():
     sep = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sep.inputs[0])
     # strata: bands along the height, bent by noise
     wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "BANDS"; wave.bands_direction = "Z"
-    wave.inputs["Scale"].default_value = 0.9; wave.inputs["Distortion"].default_value = 14.0
-    wave.inputs["Detail"].default_value = 6.0; wave.inputs["Detail Scale"].default_value = 1.5
+    wave.inputs["Scale"].default_value = 0.45; wave.inputs["Distortion"].default_value = 4.0
+    wave.inputs["Detail"].default_value = 3.0; wave.inputs["Detail Scale"].default_value = 1.0
     nt.links.new(geo.outputs["Position"], wave.inputs["Vector"])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     els = ramp.color_ramp.elements
-    els[0].position, els[0].color = 0.0, (0.45, 0.13, 0.05, 1)
-    els[1].position, els[1].color = 1.0, (0.72, 0.36, 0.15, 1)
+    els[0].position, els[0].color = 0.0, (0.5, 0.16, 0.06, 1)
+    els[1].position, els[1].color = 1.0, (0.7, 0.34, 0.14, 1)
     e = els.new(0.5); e.color = (0.6, 0.22, 0.08, 1)
     nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
     # wet at the bottom: darker and glossy within 2.5 m of the water
@@ -84,10 +88,13 @@ def rock_material():
     rough = nt.nodes.new("ShaderNodeMapRange"); nt.links.new(mr.outputs["Result"], rough.inputs["Value"])
     rough.inputs["To Min"].default_value = 0.85; rough.inputs["To Max"].default_value = 0.18
     nt.links.new(rough.outputs["Result"], p.inputs["Roughness"])
-    noise = nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 1.6
-    noise.inputs["Detail"].default_value = 8.0
-    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.35
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
+    # grooves along the strata, and a little grain
+    noise = nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 4.0
+    noise.inputs["Detail"].default_value = 3.0
+    hgt = nt.nodes.new("ShaderNodeMix"); hgt.data_type = "FLOAT"; hgt.inputs["Factor"].default_value = 0.25
+    nt.links.new(wave.outputs["Fac"], hgt.inputs["A"]); nt.links.new(noise.outputs["Fac"], hgt.inputs["B"])
+    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.18
+    nt.links.new(hgt.outputs["Result"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
     return m
 
 
@@ -112,7 +119,7 @@ def water_material():
 
 def walls(sc, mat):
     """Both walls and the land above them as one mesh per side: a profile across the gorge, swept down its length."""
-    ys = np.concatenate([np.arange(-30.0, L + 140.0, 0.6), np.arange(L + 140.0, L + 1200.0, 6.0)])
+    ys = np.arange(-30.0, Y_END, 0.6)
     for side in (-1, 1):
         verts, rows = [], 0
         for y in ys:
@@ -120,7 +127,7 @@ def walls(sc, mat):
             zs = list(np.arange(-1.0, top, 0.6)) + [top]
             prof = []
             for z in zs:
-                hw = 4.2 + 0.08 * z + 0.0016 * z * z - jut(side, y, z)
+                hw = 4.2 + 0.08 * z + 0.0016 * z * z - jut(side, y, z) + opening(y)
                 wob = (1.1 * math.sin(0.33 * z + 0.05 * y + side) + 0.7 * math.sin(0.19 * y + 0.11 * z)
                        + 0.35 * math.sin(0.9 * z + 0.4 * y))
                 prof.append((side * (hw + wob), z))
@@ -152,7 +159,7 @@ def build(sc):
     rock = rock_material()
     walls(sc, rock)
     bpy.ops.mesh.primitive_plane_add(size=1, location=(0, L / 2 + 40, 0))
-    w = bpy.context.object; w.scale = (60, L + 2600, 1); w.data.materials.append(water_material())
+    w = bpy.context.object; w.scale = (200, Y_END + 600, 1); w.data.materials.append(water_material())
     # rock that passes close: fins standing out of the water at the sides, a chockstone overhead
     for i, (tp, side) in enumerate(T.PASSES):
         c = cam_pos(tp)
@@ -170,7 +177,17 @@ def build(sc):
     sun = bpy.data.lights.new("sun", "SUN"); sun.energy = 9.0; sun.angle = C.deg(1.5); sun.color = (1.0, 0.9, 0.78)
     so = C.link(bpy.data.objects.new("sun", sun), sc); so.rotation_euler = (C.deg(28), C.deg(-18), C.deg(10))
     bg = sc.world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.42, 0.62, 1.0, 1); bg.inputs[1].default_value = 0.55
+    # sky: blue overhead, warm bright haze at the horizon (seen only as the gorge opens at the end)
+    wn = sc.world.node_tree
+    tc = wn.nodes.new("ShaderNodeTexCoord")
+    sz = wn.nodes.new("ShaderNodeSeparateXYZ"); wn.links.new(tc.outputs["Generated"], sz.inputs[0])
+    mr = wn.nodes.new("ShaderNodeMapRange"); wn.links.new(sz.outputs["Z"], mr.inputs["Value"])
+    mr.inputs["From Min"].default_value = 0.0; mr.inputs["From Max"].default_value = 0.35
+    sky = wn.nodes.new("ShaderNodeMix"); sky.data_type = "RGBA"
+    wn.links.new(mr.outputs["Result"], sky.inputs["Factor"])
+    sky.inputs["A"].default_value = (1.6, 1.5, 1.35, 1)          # horizon, about 150 nits
+    sky.inputs["B"].default_value = (0.25, 0.36, 0.6, 1)         # zenith
+    wn.links.new(sky.outputs["Result"], bg.inputs[0]); bg.inputs[1].default_value = 1.0
     # camera: low over the water, looking along the river's line a little ahead; up and out at the end
     cam = C.camera(sc, tuple(cam_pos(T.CANYON_ENTRY)), (0, 30, 1.5), lens=20, fstop=4.0, focus=15)
     tgt = C.link(bpy.data.objects.new("look", None), sc)
@@ -178,9 +195,8 @@ def build(sc):
         t = T.CANYON_ENTRY + k / T.FPS
         p = cam_pos(t)
         ahead = p.y + 26.0
-        climb = max(0.0, t - T.GORGE_EXIT[0])
         cam.location = p; cam.keyframe_insert("location", frame=k + 1)
-        tgt.location = Vector((centre_x(ahead), ahead, p.z - 0.2 - 1.2 * climb * climb))   # out of the gorge: look down the valley
+        tgt.location = Vector((centre_x(ahead), ahead, p.z - 0.2))
         tgt.keyframe_insert("location", frame=k + 1)
     tr = cam.constraints.new("TRACK_TO"); tr.target = tgt; tr.track_axis = "TRACK_NEGATIVE_Z"; tr.up_axis = "UP_Y"
     C.linear_all(cam); C.linear_all(tgt)

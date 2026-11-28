@@ -94,3 +94,16 @@ def build(sc):
     C.key(cam, 1, location=(sx, sy - 0.35, sz + 0.05))
     C.key(cam, n, location=(sx + 0.06, sy + 0.15, sz + 0.1))
     C.linear_all(cam)
+    # the glint: one drop of light falls from high on the left as the room goes quiet, and the journey begins
+    gm, ge = C.emissive("glint", (0.75, 0.88, 1.0), 0)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.012, segments=16, ring_count=8)
+    g = bpy.context.object; g.data.materials.append(gm); g.scale = (1, 1, 1.4)
+    a, b = (T.scene_frame("echo", x) for x in T.GLINT)
+    top = (sx - 0.55, y1 - 0.4, 2.45)
+    for f in range(a - 1, b + 1):
+        x = max(0.0, (f - a) / (b - a))
+        g.location = (top[0] + 0.1 * x, top[1], top[2] - (top[2] - 0.35) * x * x)
+        g.keyframe_insert("location", frame=f)
+    for f, s in [(a - 1, 0), (a, 25), (b - 1, 25), (b, 60), (b + 2, 0)]:
+        ge.inputs["Strength"].default_value = s
+        ge.inputs["Strength"].keyframe_insert("default_value", frame=f)

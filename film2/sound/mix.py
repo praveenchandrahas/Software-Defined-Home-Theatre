@@ -27,6 +27,14 @@ def s_open():
     return b
 
 
+# ------------------------------------------------------------------ the drop's motif
+def motif():
+    """The drop's plink: the same sound each time we find the drop again (leaving the room, the river, home)."""
+    t = tt(1.2)
+    f = 900 + 900 * (1 - np.exp(-t * 40))
+    return np.sin(2 * np.pi * np.cumsum(f) / FS) * np.exp(-t * 9) * env(len(t), 0.001, 0.2)
+
+
 # ------------------------------------------------------------------ 8-18 s: echoes
 def ping_sound():
     t = tt(1.4)
@@ -59,6 +67,16 @@ def s_echo():
             e = filt(x, "low", 3500, 2) * 0.32
             place(b, e, tp + delay, lambda t, rel=rel: rel, 1.0, dist_gain=False)
     room(b, send, 2.6, 0.22)
+    # the glint falls from high on the left: a falling shimmer, then the plink as it lands and the journey begins
+    g0, g1 = T.GLINT
+    d = g1 - g0
+    t = tt(d)
+    shimmer = np.sin(2 * np.pi * np.cumsum(5200 - 2400 * (t / d) ** 2) / FS) * env(len(t), 0.05, 0.05) * 0.25
+    place(b, shimmer, g0, lambda t_: T.polar(-30, 45 - 40 * ((t_ - g0) / d) ** 2, 2.4), 0.5, dist_gain=False)
+    m = motif()
+    place(b, m, T.PLINKS[0], lambda _t: T.polar(-25, 5, 2.4), 0.45, dist_gain=False)
+    send = np.zeros(N); i0 = int(T.PLINKS[0] * FS); send[i0:i0 + len(m)] += m
+    room(b, send, 4.0, 0.2, predelay=40, damp=4000)
     return b
 
 
@@ -177,9 +195,7 @@ def s_storm():
 def s_drop():
     b = bus()
     h = T.DROP_HIT
-    t = tt(1.2)
-    f = 900 + 900 * (1 - np.exp(-t * 40))
-    plink = np.sin(2 * np.pi * np.cumsum(f) / FS) * np.exp(-t * 9) * env(len(t), 0.001, 0.2)
+    plink = motif()
     direct(b, plink, h, ["C"], 0.5)
     body = thump(90, 50, 2.4, 6, 1.4)
     direct(b, body, h, ["C"], 0.5)
@@ -208,44 +224,90 @@ def shepard(d, f_lo=40.0, octaves=7, rate=0.11):
     return x / octaves
 
 
-def s_canyon():
+def s_gorge():
+    """Down the river gorge: the river's roar all round, the walls' slap-back, rock buttresses and a chockstone
+    rushing past (Doppler), an endless rise; at the end the walls part and it all opens into daylight."""
     b = bus()
-    t0, t1 = T.CANYON_ENTRY, T.SCENES["canyon"][1]
+    t0, t1 = T.CANYON_ENTRY, T.SCENES["gorge"][1]
     d = t1 - t0
-    # entry: a hit and a rush of air
+    n = int(d * FS)
+    # into the river: a thump and a rush
     lfe(b, thump(80, 50, 1.6, 5, 1.8), t0, 1.0)
-    direct(b, thump(120, 60, 0.8, 8, 4), t0, ["C"], 0.4)
-    for nm in ["FL", "FR", "SL", "SR", "TFL", "TFR"]:
-        wind = filt(pink(d), "bandpass", [180, 4500], 2) * env(int(d * FS), 0.05, 0.6)
-        wind *= 0.6 + 0.4 * filt(np.abs(noise(d)), "low", 1.5, 1) / 0.8
-        direct(b, wind, t0, [nm], 0.14)
-    rise = shepard(T.OPEN[0] - t0 + 0.4) * env(int((T.OPEN[0] - t0 + 0.4) * FS), 2.0, 0.6)
+    direct(b, filt(noise(1.2), "bandpass", [200, 6000], 2) * expdecay(int(1.2 * FS), 0.25), t0, ["C", "FL", "FR"], 0.4)
+    # the river: a roar under us and a bright churn, decorrelated in every speaker; louder ahead
+    for nm, g in [("FL", 1.0), ("FR", 1.0), ("C", 0.7), ("SL", 0.8), ("SR", 0.8), ("TFL", 0.45), ("TFR", 0.45)]:
+        roar = filt(pink(d), "bandpass", [70, 1400], 2)
+        churn = filt(pink(d), "bandpass", [1200, 9000], 2) * (0.6 + 0.4 * filt(np.abs(noise(d)), "low", 6, 1) / 0.8)
+        direct(b, (roar + 0.35 * churn) * env(n, 0.3, 0.6), t0, [nm], 0.12 * g)
+    lfe(b, filt(pink(d), "bandpass", [46, 58], 2) * env(n, 0.5, 0.6) * 3, t0, 0.5)
+    rise = shepard(T.GORGE_EXIT[0] - t0 + 1.0) * env(int((T.GORGE_EXIT[0] - t0 + 1.0) * FS), 2.0, 1.0)
     for nm in ["FL", "FR", "C", "SL", "SR"]:
-        direct(b, rise, t0, [nm], 0.22)
-    # the passes: a whoosh and a hum, with Doppler
+        direct(b, rise, t0, [nm], 0.16)
+    # the passes: air shoved aside by rock, with Doppler; the chockstone overhead is deeper
+    send = np.zeros(N)
     for i, (tp, side) in enumerate(T.PASSES):
-        a = tp - 1.6
-        n = int(2.6 * FS)
-        hum = (saw(110 * (1 + 0.25 * (i % 4)), tt(2.6)) * 0.4 + filt(noise(2.6), "bandpass", [500, 6000], 2))
-        y, r = doppler(hum, a, lambda t: T.pass_pos(t, tp, side))
-        y = y / (1 + (r / 6) ** 1.4)
-        y = filt(y, "low", 9000, 2) * env(n, 0.3, 0.4)
-        place(b, y, a, lambda t: T.pass_pos(t, tp, side), 1.3, dist_gain=False)
-    # the exit: everything rises, then lets go
-    o0, o1 = T.OPEN
-    sw = o1 - o0 + 1.0
+        a = tp - 1.2
+        dd = 2.0
+        lo, hi = ([120, 2200] if side == "UP" else [300, 5000])
+        whoosh = filt(noise(dd), "bandpass", [lo, hi], 2) * env(int(dd * FS), 0.4, 0.5)
+        y, r = doppler(whoosh, a, lambda t: T.pass_pos(t, tp, side))
+        y = y / (1 + (r / 3) ** 1.6)
+        place(b, y, a, lambda t: T.pass_pos(t, tp, side), 1.6, dist_gain=False)
+        i0 = int(tp * FS); send[i0:i0 + int(0.4 * FS)] += y[int(1.2 * FS):int(1.6 * FS)]
+        if side == "UP":
+            lfe(b, thump(70, 48, 0.8, 6, 3), tp, 0.6)
+    room(b, send, 1.2, 0.35, predelay=60, damp=5000)          # slap-back off the walls
+    # out into the light: the roar falls away, air and a chord open up
+    o0, o1 = T.GORGE_EXIT
+    sw = o1 - o0 + 0.6
     for nm in ["FL", "FR", "SL", "SR", "TFL", "TFR", "C"]:
         x = filt(pink(sw), "bandpass", [300, 9000], 2) * np.linspace(0, 1, int(sw * FS)) ** 2
-        direct(b, x * env(len(x), 0.01, 0.6), o0, [nm], 0.16)
-    pad(b, o0, sw + 0.4, [146.83, 220.0, 293.66, 369.99], ["FL", "FR", "SL", "SR", "TFL", "TFR"], 0.22, 1.2, 0.8, 4000, 0.5)
-    lfe(b, np.sin(2 * np.pi * np.cumsum(47 + 9 * tt(sw) / sw) / FS) * np.linspace(0, 1, int(sw * FS)) ** 2, o0, 0.8)
-    b[int((t1 + 0.15) * FS):] = 0
-    fade = np.ones(N); i = int((t1 - 0.5) * FS); j = int((t1 + 0.15) * FS)
+        direct(b, x * env(len(x), 0.01, 0.5), o0, [nm], 0.12)
+    pad(b, o0, sw + 0.4, [146.83, 220.0, 293.66, 369.99], ["FL", "FR", "SL", "SR", "TFL", "TFR"], 0.2, 1.2, 0.8, 4000, 0.5)
+    fade = np.ones(N); i = int((t1 - 0.8) * FS); j = int((t1 + 0.4) * FS)
     fade[i:j] = np.linspace(1, 0, j - i); fade[j:] = 0
     return b * fade[:, None]
 
 
-# ------------------------------------------------------------------ 65-75 s: orbit
+# ------------------------------------------------------------------ 65-77 s: valleys
+def birdsong(rng_):
+    """A short phrase of chirps: quick upward sweeps, synthesised (no recordings)."""
+    out = []
+    for _ in range(rng_.integers(2, 6)):
+        d = rng_.uniform(0.04, 0.12)
+        t = tt(d)
+        f0 = rng_.uniform(2600, 4200)
+        out.append(np.sin(2 * np.pi * np.cumsum(f0 * (1 + rng_.uniform(0.2, 0.6) * t / d)) / FS) * env(len(t), 0.005, 0.02))
+        out.append(np.zeros(int(rng_.uniform(0.03, 0.09) * FS)))
+    return np.concatenate(out)
+
+
+def s_valleys():
+    """Open country: wide wind, grass close by in the surrounds, the river far below, birds here and there,
+    and a broad chord that opens out; at the end a rising rush of air carries us up to orbit."""
+    b = bus()
+    v0, v1 = T.VALLEYS
+    d = v1 - v0 + 0.8
+    n = int(d * FS)
+    t0 = v0 - 0.4
+    for nm, band, g in [("FL", [150, 2500], 1.0), ("FR", [150, 2500], 1.0), ("TFL", [400, 5000], 0.7), ("TFR", [400, 5000], 0.7),
+                        ("SL", [1500, 9000], 0.9), ("SR", [1500, 9000], 0.9)]:
+        gust = 0.55 + 0.45 * filt(np.abs(noise(d)), "low", 0.35, 1) / 0.6
+        direct(b, filt(pink(d), "bandpass", band, 2) * gust * env(n, 0.8, 0.8), t0, [nm], 0.1 * g)
+    direct(b, filt(pink(d), "bandpass", [80, 700], 2) * env(n, 1.0, 1.0), t0, ["C"], 0.05)     # the river, far off
+    for _ in range(9):
+        tb = rng.uniform(v0 + 0.5, v1 - 1.5)
+        pos = T.polar(rng.uniform(-150, 150), rng.uniform(5, 45), 3.0)
+        place(b, birdsong(rng), tb, lambda _t, pos=pos: pos, rng.uniform(0.03, 0.07))
+    pad(b, v0, v1 - v0, [146.83, 220.0, 293.66, 369.99, 440.0], ["FL", "FR", "SL", "SR", "TFL", "TFR"], 0.18, 3.0, 1.0, 3500, 0.4)
+    up = 2.2
+    rush = filt(pink(up), "bandpass", [400, 8000], 2) * np.linspace(0, 1, int(up * FS)) ** 2
+    for nm in ["SL", "SR", "TFL", "TFR"]:
+        direct(b, rush * env(len(rush), 0.01, 0.3), v1 - up + 0.2, [nm], 0.12)
+    return b
+
+
+# ------------------------------------------------------------------ 77-87 s: orbit
 def s_orbit():
     b = bus()
     t0, t1 = T.SCENES["earth"][0], T.FADE_OUT[1]
@@ -272,38 +334,52 @@ def braam(d, f=55.0):
     return out * env(len(x), 0.03, 1.5) * expdecay(len(x), 2.6)
 
 
-def s_hit():
+def s_landing():
+    """Home. Silence while it falls; it lands on the glass with the plink and a thump. Then four thumps alone, one
+    for each ring, nothing else sounding. On the fifth beat the crown bursts: a wall of sound, droplets flying out
+    past and over the listener, and the thumps carry on under it."""
     b = bus()
     h = T.HIT
-    br = braam(6.0)
+    m = motif()
+    direct(b, m, h, ["C"], 0.45)
+    body = thump(90, 50, 1.6, 6, 2.2)
+    lfe(b, body, h, 1.0)
+    direct(b, body, h, ["C"], 0.4)
+    send = np.zeros(N); i0 = int(h * FS); send[i0:i0 + len(m)] += m
+    room(b, send, 1.0, 0.12, predelay=20, damp=4000)          # short: the room is quiet again before the first ring
+    for t in T.RINGS:                                          # the solo thumps
+        kick = thump(80, 48, 1.0, 7, 3.2)
+        lfe(b, kick, t, 1.0)
+        direct(b, kick, t, ["C"], 0.3)
+    br = T.BURST
+    x = braam(6.0)
     for nm in ["FL", "FR", "C", "SL", "SR", "TFL", "TFR"]:
-        direct(b, br * rng.uniform(0.9, 1.1), h + rng.uniform(0, 0.004), [nm], 0.22)
+        direct(b, x * rng.uniform(0.9, 1.1), br + rng.uniform(0, 0.004), [nm], 0.22)
     imp = filt(noise(1.2), "low", 2500, 2) * expdecay(int(1.2 * FS), 0.12)
     for nm in ["FL", "FR", "C", "TFL", "TFR"]:
-        direct(b, imp, h, [nm], 0.5)
-    drop = np.sin(2 * np.pi * np.cumsum(48 + 30 * np.exp(-tt(2.5) * 1.6)) / FS) * env(int(2.5 * FS), 0.005, 0.6)
-    lfe(b, drop, h, 1.0)
-    # debris flying out past the listener
-    for k in range(140):
-        t0 = h + rng.uniform(0.02, 1.6)
-        g = bell(rng.uniform(1800, 7000), 0.12, 30, ((1, 1.0), (2.7, 0.3)))
-        az = rng.uniform(-40, 40)
-        place(b, g, t0, lambda t, az=az, t0=t0: T.polar(az + (180 if az > 0 else -180) * min(1, (t - t0) * 3), rng.uniform(-5, 40), 2.4),
-              rng.uniform(0.03, 0.09))
-    send = np.zeros(N); i0 = int(h * FS); send[i0:i0 + len(imp)] += imp
+        direct(b, imp, br, [nm], 0.5)
+    lfe(b, np.sin(2 * np.pi * np.cumsum(48 + 30 * np.exp(-tt(2.5) * 1.6)) / FS) * env(int(2.5 * FS), 0.005, 0.6), br, 1.0)
+    # droplets flying out past the listener, all round and overhead
+    for k in range(160):
+        t0 = br + rng.uniform(0.02, 2.0)
+        g = plink(rng.uniform(1400, 4200), rng) if k % 2 else bell(rng.uniform(2400, 7000), 0.12, 30, ((1, 1.0), (2.7, 0.3)))
+        az = rng.uniform(-50, 50)
+        el = rng.uniform(-5, 60)
+        place(b, g, t0, lambda t, az=az, el=el, t0=t0: T.polar(az + (180 if az > 0 else -180) * min(1, (t - t0) * 2.5), el, 2.4),
+              rng.uniform(0.03, 0.08))
+    send = np.zeros(N); i0 = int(br * FS); send[i0:i0 + len(imp)] += imp
     room(b, send, 4.0, 0.3, predelay=30, damp=3000)
-    # thumps: an 808 in the sub and centre, a slap that walks round the room
     order = ["FL", "FR", "SR", "SL", "TFL", "TFR"]
-    for k, t in enumerate(T.THUMPS):
+    for k, t in enumerate(x for x in T.THUMPS if x >= br):
         kick = thump(95, 50, 0.6, 9, 4.5)
         lfe(b, kick, t, 0.9)
         direct(b, kick, t, ["C"], 0.35)
         direct(b, filt(noise(0.08), "bandpass", [600, 4000], 2) * expdecay(int(0.08 * FS), 0.015), t, [order[k % 6]], 0.35)
-    pad(b, T.THUMPS[0], 10.5, [55.0, 82.41, 110.0], ["FL", "FR", "SL", "SR"], 0.25, 2.0, 2.0, 900)
+    pad(b, br, 8.0, [55.0, 82.41, 110.0], ["FL", "FR", "SL", "SR"], 0.25, 2.0, 2.0, 900)
     return b
 
 
-# ------------------------------------------------------------------ 90-100 s: title
+# ------------------------------------------------------------------ 102-112 s: title
 def s_title():
     b = bus()
     t0 = T.TITLE_IN[0] - 1.0
@@ -340,8 +416,9 @@ def protect(x):
 # (function, window to measure, target short-term LUFS, LFE peak dBFS or None)
 PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None), (s_water, (18.0, 24.0), -28.0, None),
         (s_rain, (23.0, 36.0), -25.0, None),
-        (s_storm, (30.0, 42.0), -19.0, -9.0), (s_drop, (45.5, 50.0), -27.0, -10.0), (s_canyon, (50.0, 65.0), -18.0, -8.0),
-        (s_orbit, (65.0, 75.0), -30.0, None), (s_hit, (77.8, 90.0), -12.0, -6.0), (s_title, (90.0, 98.0), -25.0, -20.0),
+        (s_storm, (30.0, 42.0), -19.0, -9.0), (s_drop, (45.5, 50.0), -27.0, -10.0), (s_gorge, (50.0, 65.0), -19.0, -8.0),
+        (s_valleys, (65.0, 77.0), -26.0, None), (s_orbit, (77.0, 87.0), -30.0, None), (s_landing, (89.9, 102.0), -12.0, -6.0),
+        (s_title, (102.0, 110.0), -25.0, -20.0),
         (s_ticks, None, None, None)]
 
 
@@ -377,7 +454,8 @@ if __name__ == "__main__":
     for r in report:
         print("%-9s target %6s LUFS  gain %+6.1f dB" % (r[0], "fixed" if r[1] is None else "%.1f" % r[1], r[2]))
     for name, (a, c) in [("open", (2.5, 8.5)), ("echo", (8, 18)), ("water", (18, 24)), ("rain", (23, 30)), ("storm", (30, 42)), ("drop", (45.5, 50)),
-                         ("canyon", (50, 65)), ("orbit", (65, 75)), ("hit", (77.8, 90)), ("title", (90, 98))]:
+                         ("gorge", (50, 65)), ("valleys", (65, 77)), ("orbit", (77, 87)), ("rings", (90.5, 93.9)),
+                         ("burst", (94, 102)), ("title", (102, 110))]:
         print("%-7s short-term max %6.1f LUFS" % (name, short_term_max(mix, a, c)))
     print("true peak %.2f dBTP, LFE peak %.1f dBFS" % (true_peak_db(mix), 20 * np.log10(np.max(np.abs(mix[:, LFE])) + 1e-12)))
     write24(out, to_file_order(mix))

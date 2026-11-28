@@ -12,23 +12,31 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import timeline as T                      # noqa: E402
 import exr_preview, hdr                   # noqa: E402
 
-CHAPTERS = [(0.0, "Black"), (8.0, "Echo"), (18.0, "Rain"), (30.0, "Storm"), (42.0, "One drop"), (50.0, "Canyon"),
-            (65.0, "Orbit"), (75.0, "Silence"), (78.0, "Pressure wave"), (90.0, "Title")]
+CHAPTERS = [(0.0, "Black"), (8.0, "The room"), (18.0, "Rain"), (30.0, "Storm"), (42.0, "One drop"), (50.0, "The gorge"),
+            (65.0, "Valleys"), (77.0, "Orbit"), (87.0, "Silence"), (88.5, "Home"), (102.0, "Title")]
 STOCK_GAIN = 0.55          # stock is SDR: its white lands at 55 nits, below the rendered highlights
 SDR_PEAK = 100.0
 
 
 def stock_frames(path, t_in, dur, w, h):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t_in), "-i", path, "-t", str(dur), "-vf",
-                          f"fps={T.FPS},scale={w}:{h}:flags=lanczos,format=rgb24", "-f", "rawvideo", "-"],
-                         capture_output=True, check=True).stdout
+    """Frames of a stock clip at the film's 24 fps. A clip shot at 23.976 or 25 fps plays every one of its frames
+    (25 fps runs 4% slow, which an aerial hides) rather than dropping one frame a second and juddering."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                        "-of", "csv=p=0", path], capture_output=True, text=True, check=True).stdout.strip()
+    num, den = r.split("/")
+    fps = int(num) / int(den)
+    timing = f"setpts=N/({T.FPS}*TB)" if abs(fps - T.FPS) / T.FPS < 0.05 else f"fps={T.FPS}"
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t_in), "-i", path, "-vf",
+                          f"{timing},scale={w}:{h}:flags=lanczos,format=rgb24", "-frames:v", str(int(dur * T.FPS) + 2),
+                          "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    print("stock %s: %.3f fps, %s" % (os.path.basename(path), fps, timing), flush=True)
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)
 
 
-def stock_to_nits(rgb8):
-    v = (rgb8.astype(np.float32) / 255.0) ** 2.4 * 100.0 * STOCK_GAIN
+def stock_to_nits(rgb8, gain=STOCK_GAIN, cool=True):
+    v = (rgb8.astype(np.float32) / 255.0) ** 2.4 * 100.0 * gain
     v = np.maximum(v - 0.15, 0)                                     # a little deeper black
-    return v * np.array([0.92, 0.98, 1.08], np.float32)             # cooler, to sit with the CG
+    return v * np.array([0.92, 0.98, 1.08], np.float32) if cool else v   # rain cooler to sit with the CG; valleys as shot
 
 
 def to_sdr8(nits):
@@ -70,7 +78,7 @@ def main():
         scene, engine, num = base.rsplit("_", 2)
         files[(scene, int(num))] = p
     stock = {}
-    for name, sid, s0, s1, t_in in T.STOCK:
+    for name, sid, s0, s1, t_in, *_ in T.STOCK:
         p = os.path.join(a.stock, "%d.mp4" % sid)
         if os.path.exists(p):
             stock[name] = (s0, stock_frames(p, t_in, s1 - s0 + 0.1, W, H))
@@ -78,7 +86,7 @@ def main():
             sys.exit("missing stock clip %s" % p)
     meta = os.path.join(os.path.dirname(os.path.abspath(a.out)) or ".", "chapters.txt")
     with open(meta, "w") as f:
-        f.write(";FFMETADATA1\ntitle=SDHT film II (animatic)\n")
+        f.write(";FFMETADATA1\ntitle=SDHT film II: One Drop (animatic)\n")
         for i, (t0, title) in enumerate(CHAPTERS):
             t1 = CHAPTERS[i + 1][0] if i + 1 < len(CHAPTERS) else T.DUR
             f.write("[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n" % (t0 * 1000, t1 * 1000, title))
@@ -103,10 +111,10 @@ def main():
                     x = exr_preview.read(p)[..., :3] * 100.0
                     img = cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC) if x.shape[1] != W else x
                     img = np.maximum(img, 0)
-        for name, sid, s0, s1, _ in T.STOCK:
+        for name, sid, s0, s1, _, *grade in T.STOCK:
             if s0 <= t < s1 and name in stock:
                 k = min(int(round((t - s0) * T.FPS)), len(stock[name][1]) - 1)
-                img = stock_to_nits(stock[name][1][k])
+                img = stock_to_nits(stock[name][1][k], *grade) if grade else stock_to_nits(stock[name][1][k])
         if T.FADE_OUT[0] <= t < T.FADE_OUT[1]:
             img *= (1 - (t - T.FADE_OUT[0]) / (T.FADE_OUT[1] - T.FADE_OUT[0])) ** 2
         bar = int(round((H - W / T.aspect(t)) / 2))

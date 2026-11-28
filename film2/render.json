@@ -1,6 +1,6 @@
 {
-  "milestone": "M1b.4",
-  "note": "Changing this file starts a run on CI. reuse_run: assemble with an earlier run's frames, no rendering.",
+  "milestone": "M1.1",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from reuse_run's frames.",
   "res": "960x540",
   "samples": {
     "eevee": 16,
@@ -11,5 +11,12 @@
     "cycles": 60
   },
   "codec": "DWAA",
-  "reuse_run": "46145134018"
+  "reuse_run": "46145134018",
+  "render": [
+    "echo",
+    "storm",
+    "gorge",
+    "landing",
+    "title"
+  ]
 }
