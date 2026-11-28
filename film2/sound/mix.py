@@ -75,34 +75,40 @@ def plink(f0, rng_):
 
 
 def s_water():
-    """One plink for each impact found in the clip (tools/stock_events.py), placed where it lands on the screen.
-    The screen (104 inch) spans about 60 degrees from the seat; the water surface sits a little below eye level."""
+    """Rain landing on water, following the picture: a dense texture of small drops for each third of the screen,
+    as busy as that third of the picture is (tools/stock_events.py), plus a louder drop for each clear impact,
+    placed where it lands. The 104 inch screen spans about 60 degrees from the seat."""
     b = bus()
     import json, os
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", T.WATER_EVENTS)
     s0, s1 = [(s[2], s[3]) for s in T.STOCK if s[0] == "water"][0]
     if os.path.exists(path):
-        events = json.load(open(path))["events"]
-        print("water: %d impacts from %s" % (len(events), path))
-    else:                                         # without the analysis: a few drops, so the scene is not silent
-        print("water: no impact list (%s); using a sparse random pattern" % path)
-        events = [{"t": t, "x": rng.uniform(0.2, 0.8), "y": rng.uniform(0.4, 0.8), "strength": 10.0}
-                  for t in np.sort(rng.uniform(s0 + 0.3, s1 - 0.2, 14))]
-    smax = max(e["strength"] for e in events)
-    for e in events:
-        if not s0 <= e["t"] < s1:
-            continue
-        az = (e["x"] - 0.5) * 60.0
-        el = 6.0 - (e["y"] - 0.5) * 14.0
-        f0 = rng.uniform(900, 2600)
-        g = 0.25 + 0.75 * (e["strength"] / smax)
-        place(b, plink(f0, rng), e["t"], lambda _t, az=az, el=el: T.polar(az, el, 2.4), g, dist_gain=False)
-    # the room around the close-up: a faint wet ambience that stays below the drops
+        info = json.load(open(path))
+        events, act = info["events"], np.array(info["activity"])
+        print("water: %d impacts and an activity curve from %s" % (len(events), path))
+    else:
+        print("water: no analysis (%s); an even texture instead" % path)
+        events, act = [], np.full((3, int((s1 - s0) * 24)), 0.5)
+    times = s0 + (np.arange(act.shape[1]) + 1) / 24.0
+    for k, az in enumerate((-20.0, 0.0, 20.0)):
+        for tk in np.arange(s0 + 0.05, s1, 0.012):
+            a = np.interp(tk, times, act[k])
+            if rng.random() > 0.08 + 0.9 * a:
+                continue
+            g = rng.uniform(0.03, 0.09) * (0.3 + a)
+            pos = T.polar(az + rng.uniform(-10, 10), rng.uniform(-6, 4), 2.4)
+            place(b, plink(rng.uniform(1400, 4200), rng), tk, lambda _t, pos=pos: pos, g, dist_gain=False)
+    if events:
+        smax = max(e["strength"] for e in events)
+        for e in events:
+            if s0 <= e["t"] < s1:
+                az, el = (e["x"] - 0.5) * 60.0, 4.0 - (e["y"] - 0.5) * 12.0
+                place(b, plink(rng.uniform(800, 1800), rng), e["t"], lambda _t, az=az, el=el: T.polar(az, el, 2.4),
+                      0.2 + 0.4 * e["strength"] / smax, dist_gain=False)
     d = s1 - s0
     for nm in ["FL", "FR", "SL", "SR"]:
-        direct(b, filt(pink(d), "bandpass", [400, 6000], 2) * env(int(d * FS), 1.0, 1.0), s0, [nm], 0.012)
-    send = b[:, :7].sum(axis=1)
-    room(b, send, 1.4, 0.18, predelay=12, damp=7000)
+        direct(b, filt(pink(d), "bandpass", [400, 6000], 2) * env(int(d * FS), 1.0, 1.0), s0, [nm], 0.01)
+    room(b, b[:, :7].sum(axis=1), 1.4, 0.15, predelay=12, damp=7000)
     return b
 
 
@@ -332,7 +338,7 @@ def protect(x):
 
 
 # (function, window to measure, target short-term LUFS, LFE peak dBFS or None)
-PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None), (s_water, (18.0, 24.0), -30.0, None),
+PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None), (s_water, (18.0, 24.0), -28.0, None),
         (s_rain, (23.0, 36.0), -25.0, None),
         (s_storm, (30.0, 42.0), -19.0, -9.0), (s_drop, (45.5, 50.0), -27.0, -10.0), (s_canyon, (50.0, 65.0), -18.0, -8.0),
         (s_orbit, (65.0, 75.0), -30.0, None), (s_hit, (77.8, 90.0), -12.0, -6.0), (s_title, (90.0, 98.0), -25.0, -20.0),

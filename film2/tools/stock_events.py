@@ -20,6 +20,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--sheet")
     ap.add_argument("--k", type=float, default=4.0, help="threshold: times the median change")
+    ap.add_argument("--surface", type=float, default=0.35, help="ignore change above this height (0 = top): background bokeh")
     ap.add_argument("--mode", choices=["point", "novel"], default="novel",
                     help="point: drops keep landing on one spot; novel: drops land at new places")
     a = ap.parse_args()
@@ -31,6 +32,13 @@ def main():
     print("  %d frames in %.1f s" % (len(f), time.time() - t0), flush=True)
     d = np.abs(np.diff(f, axis=0))
     d = np.stack([cv2.GaussianBlur(x, (0, 0), 2.0) for x in d])
+    top = int(a.surface * H)
+    d[:, :top] = 0                                   # only the water surface counts
+    # how busy each third of the screen is, frame by frame (for a dense texture that follows the picture)
+    thirds = [d[:, top:, k * W // 3:(k + 1) * W // 3].mean(axis=(1, 2)) for k in range(3)]
+    norm = max(float(np.percentile(np.concatenate(thirds), 98)), 1e-6)
+    activity = [[round(float(min(1.0, v / norm)), 3) for v in th] for th in thirds]
+    print("  activity (left, centre, right), mean: %.2f %.2f %.2f" % tuple(float(np.mean(x)) for x in activity), flush=True)
     events = []
     if a.mode == "point":
         # drops keep landing on one spot: find it (most change over the clip), then time each landing there
@@ -67,7 +75,7 @@ def main():
                 continue
             events.append({"t": round(t, 3), "x": round(x / W, 3), "y": round(y / H, 3), "strength": round(v, 1)})
             print("  impact at %.2f s (film time), x %.2f y %.2f, strength %.1f" % (t, x / W, y / H, v), flush=True)
-    json.dump({"clip": a.clip, "events": events}, open(a.out, "w"), indent=1)
+    json.dump({"clip": a.clip, "fps": FPS, "film_start": a.film_start, "events": events, "activity": activity}, open(a.out, "w"))
     print("found %d impacts; wrote %s" % (len(events), a.out), flush=True)
     if a.sheet and events:
         tiles = []
