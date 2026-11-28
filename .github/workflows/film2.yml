@@ -60,12 +60,34 @@ jobs:
           name: frames-${{ matrix.id }}
           path: out/
           retention-days: 5
+  stock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy opencv-python-headless
+      - name: Find where drops hit the water in the water clip
+        run: |
+          read -r sid t_in dur start < <(python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; s=[x for x in T.STOCK if x[0]=='water'][0]; print(s[1], s[4], s[3]-s[2], s[2])")
+          python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only "$sid"
+          mkdir -p stock-events
+          python3 film2/tools/stock_events.py "stock/$sid.mp4" --in "$t_in" --dur "$dur" --film-start "$start" \
+            --out stock-events/water.json --sheet stock-events/water-impacts.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stock-events
+          path: stock-events/
+          retention-days: 5
   audio:
+    needs: stock
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
+      - uses: actions/download-artifact@v4
+        with:
+          name: stock-events
+          path: film2/stock-events
       - run: pip install -q numpy scipy dawdreamer
       - run: python3 film2/sound/mix.py mix.wav | tee mix-report.txt
       - uses: actions/upload-artifact@v4
@@ -111,11 +133,11 @@ jobs:
       - name: Assemble
         run: |
           mkdir -p film
-          python3 film2/assemble.py --frames frames --stock stock --audio mix.wav --out film/sdht-film2-m1
+          python3 film2/assemble.py --frames frames --stock stock --audio mix.wav --out film/sdht-film2-m1b
           cat frames/timing-*.jsonl > film/render-timing.jsonl
           cp mix-report.txt film/
       - uses: actions/upload-artifact@v4
         with:
-          name: film2-m1
+          name: film2-m1b
           path: film/
           retention-days: 7

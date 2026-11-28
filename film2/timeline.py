@@ -39,7 +39,8 @@ WAVE_SPEED = 3.43                               # metres per second on screen
 ROOM = dict(width=3.0, depth=3.4, height=2.7, seat=(0.0, 0.0, 1.05), front=2.4)   # front wall 2.4 m ahead
 SPEAKER_DIST = 2.2                              # metres from the seat, for drawing the ping sources
 # 18-30 s: rain (stock water), building to a downpour
-RAIN = (18.0, 36.0)
+RAIN = (23.0, 36.0)                             # overhead rain builds after the close-up drops
+WATER_EVENTS = "stock-events/water.json"        # impacts found in the water clip (tools/stock_events.py)
 # 30-42 s: storm. Strikes: (time, azimuth deg, elevation deg); thunder rolls towards the back after each.
 STRIKES = [(31.0, -30, 38), (33.4, 28, 52), (36.0, -58, 30), (38.7, 5, 68), (40.6, 42, 34)]
 CUT_TO_BLACK = 42.0                             # picture and sound cut to nothing
@@ -87,8 +88,13 @@ def pass_pos(t, tp, side):
     return (ox, oy - PASS_SPEED * (t - tp), oz)
 
 
+FULL_FRAME = True                               # the author: use the whole 104" screen, no letterbox
+
+
 def aspect(t):
-    """Picture aspect ratio at time t: scope, then opening to 16:9."""
+    """Picture aspect ratio at time t (16:9 throughout while FULL_FRAME is set)."""
+    if FULL_FRAME:
+        return 16 / 9
     a, b = OPEN
     if t <= a:
         return SCOPE

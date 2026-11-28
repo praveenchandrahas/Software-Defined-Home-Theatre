@@ -62,13 +62,57 @@ def s_echo():
     return b
 
 
-# ------------------------------------------------------------------ 18-36 s: rain, building to a downpour under the storm
+# ------------------------------------------------------------------ 18-30 s: drops landing in water, on the picture
+def plink(f0, rng_):
+    """A drop entering water: a short splash and the ringing bubble below it (its pitch rises as it closes)."""
+    d = 0.16
+    t = tt(d)
+    bubble = np.sin(2 * np.pi * np.cumsum(f0 * (1 + 3.5 * t)) / FS) * np.exp(-t * rng_.uniform(28, 45))
+    splash = filt(noise(0.03), "bandpass", [2500, 11000], 2) * expdecay(int(0.03 * FS), 0.004)
+    out = 0.9 * bubble
+    out[:len(splash)] += 0.5 * splash
+    return out * env(len(t), 0.0008, 0.03)
+
+
+def s_water():
+    """One plink for each impact found in the clip (tools/stock_events.py), placed where it lands on the screen.
+    The screen (104 inch) spans about 60 degrees from the seat; the water surface sits a little below eye level."""
+    b = bus()
+    import json, os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", T.WATER_EVENTS)
+    s0, s1 = [(s[2], s[3]) for s in T.STOCK if s[0] == "water"][0]
+    if os.path.exists(path):
+        events = json.load(open(path))["events"]
+        print("water: %d impacts from %s" % (len(events), path))
+    else:                                         # without the analysis: a few drops, so the scene is not silent
+        print("water: no impact list (%s); using a sparse random pattern" % path)
+        events = [{"t": t, "x": rng.uniform(0.2, 0.8), "y": rng.uniform(0.4, 0.8), "strength": 10.0}
+                  for t in np.sort(rng.uniform(s0 + 0.3, s1 - 0.2, 14))]
+    smax = max(e["strength"] for e in events)
+    for e in events:
+        if not s0 <= e["t"] < s1:
+            continue
+        az = (e["x"] - 0.5) * 60.0
+        el = 6.0 - (e["y"] - 0.5) * 14.0
+        f0 = rng.uniform(900, 2600)
+        g = 0.25 + 0.75 * (e["strength"] / smax)
+        place(b, plink(f0, rng), e["t"], lambda _t, az=az, el=el: T.polar(az, el, 2.4), g, dist_gain=False)
+    # the room around the close-up: a faint wet ambience that stays below the drops
+    d = s1 - s0
+    for nm in ["FL", "FR", "SL", "SR"]:
+        direct(b, filt(pink(d), "bandpass", [400, 6000], 2) * env(int(d * FS), 1.0, 1.0), s0, [nm], 0.012)
+    send = b[:, :7].sum(axis=1)
+    room(b, send, 1.4, 0.18, predelay=12, damp=7000)
+    return b
+
+
+# ------------------------------------------------------------------ 23-36 s: rain overhead, building to a downpour under the storm
 def s_rain():
     b = bus()
     r0, r1 = T.RAIN
     dur = r1 - r0
     t = tt(dur)
-    dens = np.clip((t / 9.0) ** 2, 0, 1) * (1 - np.clip((t - (dur - 3)) / 3, 0, 1))       # peaks 27-33 s
+    dens = np.clip((t / 6.0) ** 2, 0, 1) * (1 - np.clip((t - (dur - 3)) / 3, 0, 1))       # builds 23-29 s, peaks under the storm
     # the hiss of a lot of rain: its own noise in every speaker, heights strongest
     for nm, g in [("TFL", 1.0), ("TFR", 1.0), ("FL", 0.6), ("FR", 0.6), ("SL", 0.7), ("SR", 0.7), ("C", 0.3)]:
         x = filt(pink(dur), "bandpass", [1500, 12000], 2) * dens
@@ -288,7 +332,8 @@ def protect(x):
 
 
 # (function, window to measure, target short-term LUFS, LFE peak dBFS or None)
-PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None), (s_rain, (18.0, 36.0), -25.0, None),
+PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None), (s_water, (18.0, 24.0), -30.0, None),
+        (s_rain, (23.0, 36.0), -25.0, None),
         (s_storm, (30.0, 42.0), -19.0, -9.0), (s_drop, (45.5, 50.0), -27.0, -10.0), (s_canyon, (50.0, 65.0), -18.0, -8.0),
         (s_orbit, (65.0, 75.0), -30.0, None), (s_hit, (77.8, 90.0), -12.0, -6.0), (s_title, (90.0, 98.0), -25.0, -20.0),
         (s_ticks, None, None, None)]
@@ -325,7 +370,7 @@ if __name__ == "__main__":
     mix, report = build()
     for r in report:
         print("%-9s target %6s LUFS  gain %+6.1f dB" % (r[0], "fixed" if r[1] is None else "%.1f" % r[1], r[2]))
-    for name, (a, c) in [("open", (2.5, 8.5)), ("echo", (8, 18)), ("rain", (18, 30)), ("storm", (30, 42)), ("drop", (45.5, 50)),
+    for name, (a, c) in [("open", (2.5, 8.5)), ("echo", (8, 18)), ("water", (18, 24)), ("rain", (23, 30)), ("storm", (30, 42)), ("drop", (45.5, 50)),
                          ("canyon", (50, 65)), ("orbit", (65, 75)), ("hit", (77.8, 90)), ("title", (90, 98))]:
         print("%-7s short-term max %6.1f LUFS" % (name, short_term_max(mix, a, c)))
     print("true peak %.2f dBTP, LFE peak %.1f dBFS" % (true_peak_db(mix), 20 * np.log10(np.max(np.abs(mix[:, LFE])) + 1e-12)))
