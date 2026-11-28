@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Small command-line front end to Cavern's E-AC-3 merger and decoder (github.com/VoidXH/Cavern, by Bence Sganetz,
+       http://en.sbence.hu). Cavern is not copied into this repository: make_eac3.sh clones it and points CavernDir at it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CavernDir Condition="'$(CavernDir)' == ''">$(MSBuildThisFileDirectory)cavern</CavernDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(CavernDir)/Cavern.Format/Cavern.Format.csproj" />
+  </ItemGroup>
+</Project>
