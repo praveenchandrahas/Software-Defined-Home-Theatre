@@ -29,6 +29,8 @@ SCENES = {
 }
 # Stock: (name, Pexels id, film start, film end, in-point in the clip)
 STOCK = [("water", 16392053, 18.0, 30.0, 4.0)]
+# Candidate water clips and how their drops land (for tools/stock_events.py): (Pexels id, in-point, mode)
+WATER_CANDIDATES = [(16392053, 4.0, "point"), (16478161, 0.2, "novel")]
 
 # 0-8 s: black
 TICK_L = 3.0

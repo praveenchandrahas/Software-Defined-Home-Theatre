@@ -65,13 +65,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy opencv-python-headless
-      - name: Find where drops hit the water in the water clip
+      - name: Find where drops hit the water (the clip in use, and the other candidate for comparison)
         run: |
-          read -r sid t_in dur start < <(python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; s=[x for x in T.STOCK if x[0]=='water'][0]; print(s[1], s[4], s[3]-s[2], s[2])")
-          python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only "$sid"
           mkdir -p stock-events
-          python3 film2/tools/stock_events.py "stock/$sid.mp4" --in "$t_in" --dur "$dur" --film-start "$start" \
-            --out stock-events/water.json --sheet stock-events/water-impacts.png
+          python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; s=[x for x in T.STOCK if x[0]=='water'][0]; print(s[1], s[3]-s[2], s[2]); [print(*c) for c in T.WATER_CANDIDATES]" > water.txt
+          read -r sid dur start < <(head -1 water.txt)
+          tail -n +2 water.txt | while read -r cid t_in mode; do
+            echo "== clip $cid from $t_in s, mode $mode"
+            python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only "$cid"
+            python3 film2/tools/stock_events.py "stock/$cid.mp4" --in "$t_in" --dur "$dur" --film-start "$start" --mode "$mode" \
+              --out "stock-events/water-$cid.json" --sheet "stock-events/water-$cid.png"
+          done
+          cp "stock-events/water-$sid.json" stock-events/water.json
       - uses: actions/upload-artifact@v4
         with:
           name: stock-events
