@@ -28,7 +28,7 @@ SCENES = {
     "title": (90.0, 100.0, "eevee"),
 }
 # Stock: (name, Pexels id, film start, film end, in-point in the clip)
-STOCK = [("water", 16392053, 18.0, 30.0, 4.0)]
+STOCK = [("water", 16478161, 18.0, 30.0, 0.2)]           # single drops landing at different places
 # Candidate water clips and how their drops land (for tools/stock_events.py): (Pexels id, in-point, mode)
 WATER_CANDIDATES = [(16392053, 4.0, "point"), (16478161, 0.2, "novel")]
 

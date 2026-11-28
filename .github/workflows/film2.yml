@@ -70,12 +70,12 @@ jobs:
           mkdir -p stock-events
           python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; s=[x for x in T.STOCK if x[0]=='water'][0]; print(s[1], s[3]-s[2], s[2]); [print(*c) for c in T.WATER_CANDIDATES]" > water.txt
           read -r sid dur start < <(head -1 water.txt)
-          tail -n +2 water.txt | while read -r cid t_in mode; do
+          while read -r cid t_in mode <&3; do
             echo "== clip $cid from $t_in s, mode $mode"
             python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only "$cid"
             python3 film2/tools/stock_events.py "stock/$cid.mp4" --in "$t_in" --dur "$dur" --film-start "$start" --mode "$mode" \
               --out "stock-events/water-$cid.json" --sheet "stock-events/water-$cid.png"
-          done
+          done 3< <(tail -n +2 water.txt)
           cp "stock-events/water-$sid.json" stock-events/water.json
       - uses: actions/upload-artifact@v4
         with:
