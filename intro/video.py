@@ -129,7 +129,8 @@ def draw_shadow(buf, t):
     for k, n in enumerate(SHADOW_NITS):
         x = 450 + k * 175
         buf[700:790, x:x + 145] = n * a
-        put_text(buf, "%g" % n, 22, x + 72, 816, 9 * a)
+        put_text(buf, "%g nits" % n, 22, x + 72, 816, 9 * a)
+    put_text(buf, "black is 0", 20, 450 + 2.5 * 175 + 72, 668, 6 * a, (0.85, 0.9, 1.0))
 
 
 def _cie_xy():
@@ -183,7 +184,7 @@ def line(buf, pts, col, nits, width=2, closed=True):
 
 
 def draw_gamut(buf, t):
-    a = sm(28.0, 28.8, t) * (1 - sm(34.5, 35.0, t))
+    a = sm(28.0, 28.8, t) * (1 - sm(34.8, 35.0, t))      # held to the cut at 34.8; the colour clip takes it from there
     if a <= 0:
         return
     buf *= 1 - a                                     # a clean plate for the chart
@@ -242,8 +243,8 @@ def draw_hdr(buf, t):
     put_text(buf, "1000", 22, 1728, 780, 45 * a)
 
 
-def draw_labels(buf, t, bar):
-    for t0, t1, head, desc in S.LABELS:
+def draw_labels(buf, t, bar, items=S.LABELS):
+    for t0, t1, head, desc in items:
         if not t0 <= t <= t1:
             continue
         a = sm(t0, t0 + 0.5, t) * (1 - sm(t1 - 0.4, t1, t))
@@ -567,7 +568,8 @@ def draw_title(buf, t):
         orb(buf, W / 2, H / 2, 6, (0.75, 0.86, 1.0), 120 * last)
 
 
-def frame(t, labels=False, captions=True):
+def old_frame(t, labels=False, chrome=True):
+    """A frame of the first 60 s cut, at old time t. chrome=False leaves out captions and labels."""
     buf = np.zeros((H, W, 3), np.float32)
     if 40.0 <= t < 43.0:
         pass                                         # true black, apart from one dim line
@@ -599,7 +601,7 @@ def frame(t, labels=False, captions=True):
     open_k = sm(S.OPEN[0], S.OPEN[1], t)
     bar = int(round((H - SCOPE_H) / 2 * (1 - open_k)))
     cap_y = H - bar - 62 - int(30 * open_k)
-    for t0, t1, text, _, _ in S.CAPTIONS:
+    for t0, t1, text, _, _ in (S.CAPTIONS if chrome else []):
         if text and t0 <= t <= t1:
             a = sm(t0, t0 + 0.5, t) * (1 - sm(t1 - 0.5, t1, t))
             quiet = 40.0 <= t0 < 43.0
@@ -612,10 +614,213 @@ def frame(t, labels=False, captions=True):
         for y in (bar, H - bar - 2):
             y = int(np.clip(y, 0, H - 2))
             buf[y:y + 2] += np.array([0.65, 0.8, 1.0], np.float32) * 120 * glow
-    draw_labels(buf, t, bar)
-    if labels:
-        put_text(buf, "t %05.2f   peak %4.0f nits" % (t, buf.max()), 22, 60, H - bar - 30, 90, anchor="l")
+    if chrome:
+        draw_labels(buf, t, bar)
     return buf
+
+
+# ------------------------------------------------------------------ clip 1: every colour inside the triangle at once
+def _triangle_reach(c, n=1440):
+    """For each direction from c (pixels), the distance to the edge of the filled triangle."""
+    ang = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    rr = np.arange(0, 700, 0.5)
+    xs = np.clip((c[0] + np.cos(ang)[:, None] * rr).astype(int), 0, W - 1)
+    ys = np.clip((c[1] + np.sin(ang)[:, None] * rr).astype(int), 0, H - 1)
+    inside = GAMUT_MASK[ys, xs, 0] > 0.5
+    return rr[np.argmin(inside, axis=1) - 1].astype(np.float32)
+
+
+def _sparks(n=9000):
+    g = np.random.default_rng(31)
+    ys, xs = np.nonzero(GAMUT_MASK[..., 0] > 0.5)
+    i = g.integers(0, len(xs), n)
+    return np.column_stack([xs[i], ys[i]]).astype(np.float32), GAMUT_RGB[ys[i], xs[i]], g.uniform(0.6, 1.0, n), g.uniform(0, 6.3, n)
+
+
+CC = None
+
+
+def colour_clip(u):
+    """The filled triangle at the cut swells from its white point until its colours fill the frame, edge to edge.
+
+    Every pixel shown is a colour from inside the Rec.709 triangle: the triangle is stretched, not extended."""
+    global CC
+    if CC is None:
+        c = chart_px(D65)[0]
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        CC = dict(c=c, reach=_triangle_reach(c), xx=xx, yy=yy, still=old_frame(34.79, chrome=False),
+                  src=(GAMUT_RGB * GAMUT_MASK).astype(np.float32), sparks=_sparks())
+    c, xx, yy = CC["c"], CC["xx"], CC["yy"]
+    e = sm(0.3, 2.6, u)
+    o = c * (1 - e) + np.array([W / 2, H / 2]) * e                  # the white point drifts to the centre of the frame
+    dx, dy = xx - o[0], yy - o[1]
+    rho = np.hypot(dx, dy)
+    phi = np.arctan2(dy, dx)
+    edge = np.hypot(W / 2, H / 2) * 1.02                             # far enough to cover the corners
+    f = np.clip(rho / edge, 0, 1)
+    swirl = 1.4 * math.sin(math.pi * e) * (1 - f) + 0.25 * e         # a turn that unwinds as the swell settles
+    ps = phi - swirl
+    reach = CC["reach"][((ps + np.pi) / (2 * np.pi) * len(CC["reach"])).astype(int) % len(CC["reach"])]
+    target = reach * f ** 0.4 * 0.985                              # more of the frame goes to the saturated rim than to the white middle
+    d = rho * (1 - e) + target * e
+    mx = (c[0] + np.cos(ps) * d).astype(np.float32)
+    my = (c[1] + np.sin(ps) * d).astype(np.float32)
+    field = cv2.remap(CC["src"], mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+    breathe = 1 + 0.12 * math.sin(2.2 * u)
+    buf = CC["still"] * (1 - sm(0.0, 0.6, u)) * (1 - GAMUT_MASK) + field * (55 + 30 * e) * breathe
+    # a ring of sparks thrown out from the white point as it opens
+    p, rgb, v, ph = CC["sparks"]
+    k = sm(0.3, 3.0, u)
+    sp = o + (p - c) * (1 + 7 * k * v)[:, None]
+    tw = np.clip(np.sin(ph + 7 * u), 0, 1) * (1 - sm(2.4, 3.4, u)) * sm(0.3, 0.6, u)
+    splat(buf, sp[:, 0], sp[:, 1], rgb * (240 * tw)[:, None])
+    buf = bloom(buf, 0.6)
+    yy = np.arange(H, dtype=np.float32)[:, None, None]
+    scrim = np.clip((250 - yy) / 170, 0, 1) + np.clip((yy - (H - 230)) / 150, 0, 1)
+    buf *= 1 - 0.92 * e * np.clip(scrim, 0, 1)                       # darker top and bottom so the label and caption read
+    return buf * (1 - sm(3.3, 4.0, u))
+
+
+# ------------------------------------------------------------------ clip 2: a sunset, clipped and then tone mapped
+SUN = (1210.0, 612.0, 26.0)                          # x, y, radius in pixels
+HORIZON = 652
+
+
+def _noise(seed, w, h, oct=6, base=3):
+    """Smooth fractal noise in 0..1 that wraps at its edges."""
+    g = np.random.default_rng(seed)
+    acc = np.zeros((h, w), np.float32)
+    for o in range(oct):
+        n = base * 2 ** o
+        m = max(int(round(n * h / w)), 2)
+        cell = np.pad(g.random((m, n)).astype(np.float32), 2, mode="wrap")
+        big = cv2.resize(cell, (int(w * (n + 4) / n), int(h * (m + 4) / m)), interpolation=cv2.INTER_CUBIC)
+        x0, y0 = int(w * 2 / n), int(h * 2 / m)
+        acc += big[y0:y0 + h, x0:x0 + w] / 1.9 ** o
+    return (acc - acc.min()) / np.ptp(acc)
+
+
+def _sunset_layers():
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sx, sy, sr = SUN
+    k = np.clip((HORIZON - yy) / HORIZON, 0, 1)[..., None]          # 0 at the horizon, 1 at the top
+    sky = (np.array([0.18, 0.2, 0.55], np.float32) * 5 * k ** 0.7
+           + np.array([1.0, 0.36, 0.3], np.float32) * 16 * np.exp(-((k - 0.32) / 0.2) ** 2)
+           + np.array([1.0, 0.5, 0.12], np.float32) * 40 * np.exp(-k / 0.12))
+    d = np.hypot(xx - sx, (yy - sy) * 1.3)
+    glow = 1400 * np.exp(-d / 30) + 300 * np.exp(-d / 95) + 40 * np.exp(-d / 330)
+    sky += glow[..., None] * np.array([1.0, 0.7, 0.36], np.float32)
+    disc = np.clip(sr + 1 - np.hypot(xx - sx, yy - sy), 0, 1)
+    # clouds: long thin bands, stretched sideways, wider than the frame so they can drift
+    n = _noise(41, 900, 300)
+    n = cv2.resize(n, (W + 400, 560), interpolation=cv2.INTER_CUBIC)
+    band = (np.exp(-((np.arange(560, dtype=np.float32) - 250) / 120) ** 2) * 0.9)[:, None]
+    dens = np.zeros((H, W + 400), np.float32)
+    dens[60:620] = np.clip((n * band - 0.32) * 3.2, 0, 1) ** 1.5
+    thin = np.clip((n[::-1][:60] - 0.45) * 4, 0, 1) * 0.45          # one thin streak across the sun
+    dens[int(sy) - 24:int(sy) + 36] = np.maximum(dens[int(sy) - 24:int(sy) + 36], thin)
+    soft = cv2.GaussianBlur(dens, (0, 0), 2.0)
+    gy, gx = np.gradient(cv2.GaussianBlur(dens, (0, 0), 5.0))
+    return sky, disc, soft, gx, gy, _noise(51, 512, 512, 5, 4), _noise(52, 512, 512, 5, 4)
+
+
+SL = None
+
+
+def _sea(t, mirror, xx, yy, t1, t2):
+    sx = SUN[0]
+    depth = yy - HORIZON + 3.0                       # pixels below the horizon: nearer water is lower in the frame
+    wx = (xx - W / 2) / depth                         # a point on the water plane
+    wz = 1.0 / depth
+    def look(tex, ax, az, sx_, sz_):
+        mx = ((wx * sx_ + ax) % 1.0) * 511
+        my = ((wz * sz_ + az) % 1.0) * 511
+        return cv2.remap(tex, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR)
+    a = look(t1, 0.013 * t, 0.004 * t, 3.0, 2500.0)
+    b = look(t2, -0.009 * t, 0.006 * t, 4.2, 3600.0)
+    ripple = a * b
+    glint = np.clip((ripple - 0.42) / 0.2, 0, 1) ** 3
+    width = 22 + depth * 0.95
+    path = np.exp(-((xx - sx) / width) ** 2)
+    base = mirror * (0.1 + 0.22 * a[..., None]) + 0.6
+    return base + (path * (40 + 160 * ripple + 2600 * glint))[..., None] * np.array([1.0, 0.66, 0.36], np.float32)
+
+
+def sunset_frame(t):
+    global SL
+    if SL is None:
+        SL = _sunset_layers()
+    sky, disc, dens_w, gx_w, gy_w, t1, t2 = SL
+    off = int(round(200 - 9 * t))                    # the clouds drift slowly to the right
+    dens, gx, gy = dens_w[:, off:off + W], gx_w[:, off:off + W], gy_w[:, off:off + W]
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    sx, sy, _ = SUN
+    dx, dy = sx - xx, sy - yy
+    dist = np.hypot(dx, dy) + 1e-3
+    facing = np.clip(-(gx * dx + gy * dy) / dist * 40, 0, 1) ** 0.7   # the side of a cloud that faces the sun is lit
+    near = np.exp(-dist / 380)
+    body = sky * np.array([0.32, 0.22, 0.3], np.float32) + np.array([1.2, 0.7, 1.1], np.float32)
+    rim = (facing * (2200 * near + 60 * np.exp(-dist / 1400)) + 4 * facing)[..., None] * np.array([1.0, 0.58, 0.26], np.float32)
+    m = dens[..., None]
+    buf = sky * (1 - m) + (body + rim) * m
+    buf += (disc * 5000)[..., None] * np.array([1.0, 0.93, 0.78], np.float32) * (1 - 0.8 * m)
+    rows = slice(HORIZON, H)
+    mirror = sky[np.clip(2 * HORIZON - np.arange(HORIZON, H), 0, H - 1)]
+    buf[rows] = _sea(t, mirror, xx[rows], yy[rows], t1, t2)
+    buf[HORIZON - 1:HORIZON + 1] *= 0.6
+    return bloom(buf, 0.35)                          # the glare belongs to the scene, so both halves share it
+
+
+TAG_Y = 168
+
+
+def _tag(buf, text, x, anchor, nits):
+    mw = text_mask(text, 24, "Medium", 0.16).shape[1]
+    cx = x - mw if anchor == "r" else x
+    if nits > 0:
+        put_text(buf, text, 24, cx, TAG_Y, nits, (1, 1, 1), "Medium", 0.16, anchor="l")
+
+
+def sunset_clip(u):
+    full = sunset_frame(u)
+    a = sm(0.0, 0.6, u) * (1 - sm(5.9, 6.5, u))
+    xw = int(W * sm(*S.SUNSET_WIPE, u))
+    out = np.minimum(full, 60.0)                     # a screen without tone mapping: everything above its 60 nits is cut off
+    out[:, :xw] = full[:, :xw]                       # tone mapping: the player fits the whole range to the screen
+    out = out * a / (1 + out * (1 - a) / 100.0)     # fades compress the highlights too, so the sun does not linger alone
+    if 0 < xw < W:
+        out[:, max(xw - 1, 0):xw + 1] = 70 * a
+    tag = a * sm(0.8, 1.3, u)
+    _tag(out, "CLIPPED AT 60 NITS", max(xw + 36, 68), "l", 80 * tag * (1 - sm(W - 520, W - 380, xw)))
+    _tag(out, "TONE MAPPED", max(xw - 36, 0), "r", 80 * tag * sm(300, 440, xw))
+    shade = np.clip((np.arange(H, dtype=np.float32) - (H - 270)) / 170, 0, 1)[:, None, None]
+    out *= 1 - 0.88 * shade                           # a darker band so the captions read over the bright water
+    return out
+
+
+def frame(t, labels=False):
+    """A frame of the film at film time t."""
+    old, clip = S.old_time(t)
+    if clip is None:
+        buf = old_frame(old, labels)
+    else:
+        name, u = clip
+        buf = colour_clip(u) if name == "colour" else sunset_clip(u)
+        cap_y = H - 92
+        for t0, t1, text, _, _ in S.CLIP_CAPTIONS[name]:
+            if t0 <= u <= t1:
+                a = sm(t0, t0 + 0.5, u) * (1 - sm(t1 - 0.5, t1, u))
+                put_text(buf, text, 44, W / 2, cap_y, 110 * a, (0.92, 0.95, 1.0))
+        draw_labels(buf, u, 0, S.CLIP_LABELS[name])
+    if labels:
+        put_text(buf, "t %05.2f   peak %4.0f nits" % (t, buf.max()), 22, 60, H - 30, 90, anchor="l")
+    return buf
+
+
+def exact_at(t):
+    """The test patches keep their stated nits (no soft shoulder)."""
+    old, _ = S.old_time(t)
+    return old is not None and 35.0 <= old < 40.0
 
 
 # ------------------------------------------------------------------ encoding
@@ -682,7 +887,7 @@ if __name__ == "__main__":
     peak = 0.0
     for n in range(n0, n1):
         buf = frame(n / S.FPS, labels)
-        yuv, v = to_pq_yuv(buf, n, exact=35.0 <= n / S.FPS < 40.0)
+        yuv, v = to_pq_yuv(buf, n, exact=exact_at(n / S.FPS))
         peak = max(peak, float(v.max()))
         a.stdin.write(yuv)
         b.stdin.write(to_sdr(buf, n))

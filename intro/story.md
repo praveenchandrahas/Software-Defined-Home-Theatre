@@ -10,7 +10,7 @@ Then it opens. One point becomes eight, and each one knows where it wants to be:
 
 Some places are above you. The black bars draw back, the picture grows taller than you thought it could, and the sound climbs with it and comes back down as rain.
 
-Colour has its places too. Red, green and blue take their corners, and everything between them fills in. Then light: five squares, each brighter than the last, further than this screen can go, folded down to fit it.
+Colour has its places too. Red, green and blue take their corners, and everything between them fills in. Then the triangle bursts open and its colours fill the wall, every one this screen can show. Then light: five squares, each brighter than the last, further than this screen can go, folded down to fit it. A sun sets over the sea, flat and cut off at first, until a line crosses the picture and the glare, the bright cloud edges and the glitter on the water come back.
 
 Now the lights go out. You know this moment: the quiet scene, just before the loud one, with your thumb already on the volume button.
 

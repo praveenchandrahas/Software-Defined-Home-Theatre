@@ -7,7 +7,7 @@ import score as S
 from vbap import Vbap
 
 FS = S.FS
-N = int(S.DUR * FS)
+N = int(S.OLD_DUR * FS)                     # the scenes are built on the first 60 s cut; the clips are spliced in after
 NAMES = S.VBAP_ORDER + ["LFE"]
 IDX = {n: i for i, n in enumerate(NAMES)}
 vb = Vbap(np.array([S.SPEAKERS[n] for n in S.VBAP_ORDER]))
@@ -37,7 +37,7 @@ def noise(d):
 def place(bus, mono, t0, posfn, gain=1.0, spread=0.0, block=512):
     """Pan a mono sound along posfn(time). Gains ramp across each block."""
     i0 = int(t0 * FS)
-    n = min(len(mono), N - i0)
+    n = min(len(mono), len(bus) - i0)
     edges = list(range(0, n, block)) + [n]
 
     def g_at(k):
@@ -55,7 +55,7 @@ def place(bus, mono, t0, posfn, gain=1.0, spread=0.0, block=512):
 
 def direct(bus, mono, t0, names, gain=1.0):
     i0 = int(t0 * FS)
-    n = min(len(mono), N - i0)
+    n = min(len(mono), len(bus) - i0)
     for nm in names:
         bus[i0:i0 + n, IDX[nm]] += gain * mono[:n]
 
@@ -211,6 +211,50 @@ def scene_title():
     return b
 
 
+# ---------------------------------------------------------------- the two spliced clips, each on a bus of its own length
+def clip_colour(d=4.0):
+    """The triangle bursts open: a bright chord opens out to every speaker, with sparks of bells all round."""
+    b = np.zeros((int(d * FS), 8))
+    t = tt(1.4)
+    whoosh = filt(noise(1.4), "bandpass", [1500, 9000], 2) * np.sin(np.pi * t / 1.4) ** 2
+    place(b, whoosh, 0.3, lambda u: S.polar(-40 + 80 * S.smooth(0.3, 1.7, u), 15 + 40 * S.smooth(0.3, 1.7, u), 2.4), 0.05, 0.4)
+    pad(b, 0.35, 3.65, [587.33, 739.99, 880.0, 1174.66], ["C"], 0.16, 0.25, 1.0, 6000)
+    pad(b, 0.6, 3.4, [587.33, 739.99, 880.0, 1174.66, 1479.98], ["FL", "FR", "TFL", "TFR"], 0.13, 0.9, 1.1, 7000)
+    pad(b, 1.0, 3.0, [293.66, 440.0, 587.33], ["SL", "SR"], 0.15, 1.0, 1.2, 4000)
+    g = np.random.default_rng(23)
+    scale = [1174.66, 1318.51, 1479.98, 1760.0, 1975.53, 2349.32, 2637.02, 2959.96]
+    for k in range(46):                              # sparks, thinning out as they fly
+        t0 = 0.35 + 2.6 * g.random() ** 1.6
+        p = S.polar(g.uniform(-180, 180), g.uniform(-5, 70), 2.5)
+        place(b, bell(float(g.choice(scale)), 1.2, 3.5), t0, static(p), 0.05 * (1 - (t0 - 0.35) / 3.2))
+    return b
+
+
+def clip_sunset(d=6.5):
+    """Waves round the seat and a warm chord, muffled while the picture is clipped, opening up as the line crosses."""
+    b = np.zeros((int(d * FS), 8))
+    n = int(d * FS)
+    now = np.arange(n) / FS
+    wipe = S.smooth(*S.SUNSET_WIPE, now)
+    for nm, ph in [("FL", 0.0), ("FR", 1.3), ("SL", 2.6), ("SR", 3.9)]:
+        w = filt(noise(d), "low", 900, 2) + 0.35 * filt(noise(d), "bandpass", [1500, 6000], 2) * wipe
+        swell = 0.55 + 0.45 * np.sin(2 * np.pi * now / 3.1 + ph) ** 2
+        direct(b, w * swell * env(n, 0.8, 0.8), 0.0, [nm], 0.05)
+    chord = [110.0, 164.81, 220.0, 277.18, 329.63, 440.0]
+    for nm in ["FL", "FR", "C", "SL", "SR", "TFL", "TFR"]:
+        x = 0
+        for f in chord:
+            x = x + np.sin(2 * np.pi * f * (1 + rng.uniform(-0.003, 0.003)) * now + rng.uniform(0, 6.28))
+        x = x / len(chord) * env(n, 0.8, 1.0)
+        dull = filt(x, "low", 450, 2)                # cut off: the top of the chord is missing
+        x = dull * (1 - wipe) + filt(x, "low", 5000, 2) * wipe
+        direct(b, x, 0.0, [nm], 0.12 if nm in ("C", "FL", "FR") else 0.08)
+    a0, a1 = S.SUNSET_WIPE
+    glide = bell(880.0, a1 - a0 + 1.0, 0.9) + 0.6 * bell(1318.51, a1 - a0 + 1.0, 1.1)
+    place(b, glide, a0, lambda u: S.polar(-60 + 120 * S.smooth(a0, a1, u), 12, 2.4), 0.12)
+    return b
+
+
 # ---------------------------------------------------------------- loudness (BS.1770 K-weighting), heights weighted 1.0
 KB1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]; KA1 = [1.0, -1.69065929318241, 0.73248077421585]
 KB2 = [1.0, -2.0, 1.0]; KA2 = [1.0, -1.99004745483398, 0.99007225036621]
@@ -246,12 +290,12 @@ def line_loudness(x):
     return -0.691 + 10 * np.log10(np.mean(k ** 2) + 1e-20)
 
 
-def voice_track(folder):
+def voice_track(folder, n):
     """The generated lines (voice.py) on the centre speaker, and the gain that ducks everything else under them."""
-    v = np.zeros(N)
-    duck = np.ones(N)
-    now = np.arange(N) / FS
-    for i, (t0, t1, _, _, lufs) in enumerate(S.CAPTIONS):
+    v = np.zeros(n)
+    duck = np.ones(n)
+    now = np.arange(n) / FS
+    for i, (t0, t1, _, _, lufs) in enumerate(S.all_captions()):
         sr, x = wavfile.read("%s/%02d.wav" % (folder, i))
         x = x.astype(float) / (np.iinfo(x.dtype).max if x.dtype.kind == "i" else 1)
         x = filt(signal.resample_poly(x, FS, sr), "high", 70, 2)
@@ -262,6 +306,35 @@ def voice_track(folder):
         end = t0 + 0.1 + len(x) / FS
         duck = np.minimum(duck, 1 - 0.5 * (S.smooth(t0 - 0.2, t0 + 0.15, now) - S.smooth(end, end + 0.45, now)))
     return v, duck
+
+
+CLIPS = {"colour": (clip_colour, -26.0), "sunset": (clip_sunset, -28.0)}
+XF = 0.25                                            # crossfade at each splice, seconds
+
+
+def splice(old, clips):
+    """Cut the clips into the first cut's mix at the splice points (score.SPLICES), crossfading XF at each join."""
+    out = np.zeros((int(round(S.DUR * FS)), 8))
+    xf = int(XF * FS)
+    up = np.sin(np.linspace(0, np.pi / 2, xf))[:, None] ** 2
+    cuts = [(a, start) for (a, _, _, _), (start, _, _) in zip(S.SPLICES, S.clip_spans())]
+    resumes = [0.0] + [b for _, b, _, _ in S.SPLICES]
+    for k, r in enumerate(resumes):                  # each stretch of the old film, from one resume to the next cut
+        i0 = max(int(round(r * FS)) - (xf if k else 0), 0)
+        i1 = int(round(cuts[k][0] * FS)) + xf if k < len(cuts) else len(old)
+        o0 = int(round(S.film_time(r) * FS)) - (xf if k else 0)
+        seg = old[i0:i1].copy()
+        if k:
+            seg[:xf] *= up
+        if k < len(cuts):
+            seg[-xf:] *= up[::-1]
+        seg = seg[:len(out) - o0]
+        out[o0:o0 + len(seg)] += seg
+    for (a, _, _, name), (start, _, _) in zip(S.SPLICES, S.clip_spans()):
+        c = clips[name]
+        s0 = int(round(start * FS))
+        out[s0:s0 + len(c)] += c[:len(out) - s0]
+    return out
 
 
 def build(voice="vo"):
@@ -284,8 +357,16 @@ def build(voice="vo"):
     fade = 1 - S.smooth(39.2, 40.0, np.arange(N) / FS)
     fade[int(43.0 * FS):] = 1
     mix *= fade[:, None]
+    # resume each splice XF early, so the old mix needs XF of fade-in material before each resume point
+    clips = {}
+    for name, (fn, target) in CLIPS.items():
+        bus = fn()
+        g = 10 ** ((target - short_term_max(bus, 0, len(bus) / FS)) / 20)
+        clips[name] = bus * g
+        report.append((fn.__name__, target, round(20 * np.log10(g), 1)))
+    mix = splice(mix, clips)
     if voice:
-        v, duck = voice_track(voice)
+        v, duck = voice_track(voice, len(mix))
         mix *= duck[:, None]
         mix[:, IDX["C"]] += v
     mix[-int(0.4 * FS):] *= np.linspace(1, 0, int(0.4 * FS))[:, None]
@@ -302,7 +383,10 @@ if __name__ == "__main__":
     for r in report:
         print("scene %-14s target %5.1f LUFS, gain %+.1f dB" % r)
     print("true peak %.2f dBTP" % true_peak_db(mix))
-    for name, a, b in [("open", 0, 7), ("orbit", 8, 16), ("rain", 19, 27), ("frame", 16, 19.6), ("gamut", 28, 35), ("hdr", 35, 39.2), ("hit", 44.5, 50), ("title", 52, 58)]:
-        print("  %-8s short-term max %.1f LUFS" % (name, short_term_max(mix, a, b)))
-    print("silence 42.2-42.95 s peak:", np.max(np.abs(mix[int(42.2 * FS):int(42.95 * FS)])))
+    F = S.film_time
+    spans = dict((nm, (st, st + n)) for st, n, nm in S.clip_spans())
+    for name, a, b in [("open", 0, 7), ("orbit", 8, 16), ("rain", 19, 27), ("frame", 16, 19.6), ("gamut", 28, 34.8)] + \
+            [("colour",) + spans["colour"]] + [("hdr", F(35), F(39.2))] + [("sunset",) + spans["sunset"]] + [("hit", F(44.5), F(50)), ("title", F(52), F(58))]:
+        print("  %-8s %5.1f-%5.1f s  short-term max %.1f LUFS" % (name, a, b, short_term_max(mix, a, b)))
+    print("silence %.2f-%.2f s peak:" % (F(42.2), F(42.95)), np.max(np.abs(mix[int(F(42.2) * FS):int(F(42.95) * FS)])))
     print("peak per channel (dBFS):", {n: round(float(20 * np.log10(np.max(np.abs(mix[:, i])) + 1e-12)), 1) for i, n in enumerate(NAMES)})
