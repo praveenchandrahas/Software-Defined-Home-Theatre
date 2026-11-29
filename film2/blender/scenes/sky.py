@@ -51,7 +51,7 @@ def build(sc):
             faces.append((k - 2, k - 1, k + 1, k))
     me = bpy.data.meshes.new("river"); me.from_pydata(verts, [], faces); me.update()
     river = C.link(bpy.data.objects.new("river", me), sc)
-    river.data.materials.append(C.material("water", (0.03, 0.04, 0.04), roughness=0.04, metallic=0.0, emission=0.0))
+    river.data.materials.append(P.ripples(C.material("water", (0.03, 0.04, 0.04), roughness=0.04, metallic=0.0, emission=0.0)))
     # lightning: a light inside the cloud in each strike's direction, one flash each
     for i, (ts, az, el) in enumerate(T.STRIKES):
         f0 = fr(ts)

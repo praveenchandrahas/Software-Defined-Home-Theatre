@@ -10,7 +10,7 @@ import common
 
 ap = argparse.ArgumentParser()
 ap.add_argument("scene")
-ap.add_argument("--frames", default="1")
+ap.add_argument("--frames", default="1", help="a range 1:24, one frame 7, or a list 12,240,301")
 ap.add_argument("--out", default="out")
 ap.add_argument("--res", default="1920x1080")
 ap.add_argument("--samples", type=int, default=128)
@@ -44,9 +44,13 @@ sc.render.image_settings.exr_codec = a.codec
 if a.threads:
     sc.render.threads_mode = "FIXED"
     sc.render.threads = a.threads
-f0, _, f1 = a.frames.partition(":")
+if "," in a.frames:                              # a list of single frames: 12,240,301
+    frames = [int(x) for x in a.frames.split(",")]
+else:                                            # a range: 1:24, or one frame: 7
+    f0, _, f1 = a.frames.partition(":")
+    frames = range(int(f0), int(f1 or f0) + 1)
 os.makedirs(a.out, exist_ok=True)
-for f in range(int(f0), int(f1 or f0) + 1):
+for f in frames:
     sc.frame_set(f)
     sc.render.filepath = os.path.join(a.out, "%s_%s_%04d.exr" % (a.scene, a.engine, f))
     if a.resume and os.path.exists(sc.render.filepath):
@@ -55,3 +59,9 @@ for f in range(int(f0), int(f1 or f0) + 1):
     bpy.ops.render.render(write_still=True)
     print(json.dumps({"scene": a.scene, "frame": f, "seconds": round(time.time() - t, 1), "res": a.res,
                       "samples": a.samples, "engine": a.engine}), flush=True)
+    if a.engine == "eevee" and f == frames[0]:
+        try:                                     # which OpenGL Eevee drew with: the GPU, or Mesa's llvmpipe on the CPU
+            import gpu
+            print(json.dumps({"gl": gpu.platform.renderer_get()}), flush=True)
+        except Exception as e:
+            print(json.dumps({"gl": "unknown (%s)" % e}), flush=True)
