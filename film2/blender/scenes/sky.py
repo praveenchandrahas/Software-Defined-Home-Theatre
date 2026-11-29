@@ -1,4 +1,4 @@
-"""Sky (29.8-47 s): inside the storm cloud, lit from within by the five strikes (each light sits in the direction its
+"""Sky (26.8-44 s): inside the storm cloud, lit from within by the five strikes (each light sits in the direction its
 thunder comes from). The drop forms beside us, grows heavy and falls; the camera falls with it out of the cloud base,
 the river far below rushing up; at DROP_HIT the drop hits the water and the camera plunges after it (spray fills the
 frame: the join to the gorge)."""

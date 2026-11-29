@@ -1,4 +1,4 @@
-"""Rise (19.2-30.4 s): above the room's ceiling, the drop leads us up through the dark, rain falling past, into
+"""Rise (16.2-27.4 s): above the room's ceiling, the drop leads us up through the dark, rain falling past, into
 the base of the storm cloud. It starts as the echo scene ends (looking up, the drop near the centre, black around it)
 and ends inside the cloud, where the sky scene begins."""
 import math

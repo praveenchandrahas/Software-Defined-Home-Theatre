@@ -1,4 +1,4 @@
-"""Sea (61.2-79.6 s): out of the gorge's bright haze, low and fast over open sea towards the setting sun. The camera
+"""Sea (58.2-76.6 s): out of the gorge's bright haze, low and fast over open sea towards the setting sun. The camera
 slows to a glide as the sun touches the water, then tilts up and climbs with the warm air, faster and faster, into
 the cloud layer (the join to the space scene happens inside it).
 
@@ -49,14 +49,14 @@ def build(sc):
     pb.inputs["Base Color"].default_value = (0.01, 0.025, 0.035, 1); pb.inputs["Roughness"].default_value = 0.06
     pb.inputs["IOR"].default_value = 1.33
     sea.data.materials.append(wm)
-    # sky and sun: the sun ahead, low, touching the sea at about 70 s; after that it glows from below the horizon
+    # sky and sun: the sun ahead, low, touching the sea at about 67 s; after that it glows from below the horizon
     sky, bg = P.sky_model(sc, altitude=2.0, sun_elev=2.5, sun_heading=0.0, strength=0.12, sun_intensity=0.015)
     sun, li = P.sun_lamp(sc, 2.5, 0.0, 2.0)
     fr = lambda t: T.scene_frame("sea", t)
-    P.key_node(sky, "sun_elevation", [(1, math.radians(2.5)), (fr(70.0), math.radians(0.0)), (n, math.radians(-1.6))])
+    P.key_node(sky, "sun_elevation", [(1, math.radians(2.5)), (fr(67.0), math.radians(0.0)), (n, math.radians(-1.6))])
     P.key_node(sky, "altitude", [(fr(c0), 2.0), (n, LAYER[0])])
     # after sunset the lamp stays on, below the horizon: it lights only what faces down - the clouds' undersides
-    for f, el, e in [(1, 2.5, 0.7), (fr(70.0), 0.0, 0.2), (fr(71.5), -0.8, 0.35), (n, -1.6, 0.35)]:
+    for f, el, e in [(1, 2.5, 0.7), (fr(67.0), 0.0, 0.2), (fr(68.5), -0.8, 0.35), (n, -1.6, 0.35)]:
         d = Vector((0.0, math.cos(math.radians(el)), math.sin(math.radians(el))))
         sun.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sun.keyframe_insert("rotation_euler", frame=f)
         li.energy = e; li.keyframe_insert("energy", frame=f)
@@ -74,7 +74,7 @@ def build(sc):
     cam = C.camera(sc, tuple(path(1)), (0, 40, 1.5), lens=20)
     cam.data.clip_start = 0.1; cam.data.clip_end = 1.0e6
     lens = cam.data
-    for f, L in [(1, 20.0), (fr(66.0), 28.0)]:
+    for f, L in [(1, 20.0), (fr(63.0), 28.0)]:
         lens.lens = L; lens.keyframe_insert("lens", frame=f)
 
     def look(f):

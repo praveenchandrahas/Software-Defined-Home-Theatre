@@ -1,4 +1,4 @@
-"""The landing (88.5-102 s): the drop comes home. Out of the dark, in silence, it falls onto a sheet of black glass
+"""The landing (85.5-99 s): the drop comes home. Out of the dark, in silence, it falls onto a sheet of black glass
 (the screen). It lands with a thump; four rings spread across the glass, each with a solo thump and a pulse of
 light; on the fifth beat the crown bursts into droplets that fly out past the viewer, pulsing with the thumps."""
 import math

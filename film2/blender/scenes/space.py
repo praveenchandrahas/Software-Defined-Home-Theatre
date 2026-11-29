@@ -1,4 +1,4 @@
-"""Space (79.2-87 s): out of the top of the cloud layer and up to the edge of space. The sun, set at sea level, rises
+"""Space (76.2-84 s): out of the top of the cloud layer and up to the edge of space. The sun, set at sea level, rises
 again over the Earth's curved edge at SUN_CREST (from high enough, it does). At DIVE the camera turns down
 towards the dark Earth and the picture fades into the dive home.
 

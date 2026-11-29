@@ -12,8 +12,8 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import timeline as T                      # noqa: E402
 import exr_preview, hdr                   # noqa: E402
 
-CHAPTERS = [(0.0, "Black"), (8.0, "The room"), (19.0, "Rising"), (30.0, "Storm"), (40.8, "The fall"), (46.6, "The gorge"),
-            (61.6, "The sea"), (79.6, "Edge of space"), (87.0, "Silence"), (88.5, "Home"), (102.0, "Title")]
+CHAPTERS = [(0.0, "Black"), (5.0, "The room"), (16.0, "Rising"), (27.0, "Storm"), (37.8, "The fall"), (43.6, "The gorge"),
+            (58.6, "The sea"), (76.6, "Edge of space"), (84.0, "Silence"), (85.5, "Home"), (99.0, "Title")]
 STOCK_GAIN = 0.55          # stock is SDR: its white lands at 55 nits, below the rendered highlights
 SDR_PEAK = 100.0
 

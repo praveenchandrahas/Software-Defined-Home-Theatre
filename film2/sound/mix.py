@@ -248,10 +248,10 @@ def s_storm():
     for k, (t0, az, el) in enumerate(T.STRIKES):
         thunder(b, t0, az, el, k)
     # wind under it all: a bed, well under the thunder (it was 9 dB over the loudest clap and buried the strikes)
-    d = T.DROP_HIT - 29.0
+    d = T.DROP_HIT - 26.0
     for nm in ["FL", "FR", "SL", "SR", "TFL", "TFR"]:
         x = filt(pink(d), "bandpass", [120, 900], 2) * filt(np.abs(noise(d)), "low", 0.4, 1) * 3
-        direct(b, x * env(len(x), 3.0, 0.01), 29.0, [nm], 0.015)
+        direct(b, x * env(len(x), 3.0, 0.01), 26.0, [nm], 0.015)
     return b
 
 
@@ -482,11 +482,11 @@ def protect(x):
 
 
 # (function, window to measure, target short-term LUFS, LFE peak dBFS or None)
-PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None),
-        (s_rain, (23.0, 36.0), -25.0, None),
-        (s_storm, (30.0, 42.0), -16.0, -8.0), (s_drop, (44.0, 48.0), -24.0, -10.0), (s_gorge, (46.6, 61.6), -19.0, -8.0),
-        (s_valleys, (61.6, 79.2), -26.0, None), (s_orbit, (79.6, 87.0), -30.0, None), (s_landing, (89.9, 102.0), -12.0, -6.0),
-        (s_title, (102.0, 110.0), -25.0, -20.0),
+PLAN = [(s_open, (2.0, 5.6), -38.0, None), (s_echo, (5.0, 15.0), -29.0, None),
+        (s_rain, (20.0, 33.0), -25.0, None),
+        (s_storm, (27.0, 39.0), -16.0, -8.0), (s_drop, (41.0, 45.0), -24.0, -10.0), (s_gorge, (43.6, 58.6), -19.0, -8.0),
+        (s_valleys, (58.6, 76.2), -26.0, None), (s_orbit, (76.6, 84.0), -30.0, None), (s_landing, (86.9, 99.0), -12.0, -6.0),
+        (s_title, (99.0, 107.0), -25.0, -20.0),
         (s_ticks, None, None, None)]
 
 
@@ -521,9 +521,9 @@ if __name__ == "__main__":
     mix, report = build()
     for r in report:
         print("%-9s target %6s LUFS  gain %+6.1f dB" % (r[0], "fixed" if r[1] is None else "%.1f" % r[1], r[2]))
-    for name, (a, c) in [("open", (2.5, 8.5)), ("echo", (8, 18)), ("rise", (19, 30)), ("storm", (30, 41)), ("fall", (41, 47)),
-                         ("gorge", (46.6, 61.6)), ("sea", (61.6, 79.2)), ("space", (79.6, 87)), ("rings", (90.5, 93.9)),
-                         ("burst", (94, 102)), ("title", (102, 110))]:
+    for name, (a, c) in [("open", (2.0, 5.6)), ("echo", (5.0, 15.0)), ("rise", (16.0, 27.0)), ("storm", (27.0, 38.0)), ("fall", (38.0, 44.0)),
+                         ("gorge", (43.6, 58.6)), ("sea", (58.6, 76.2)), ("space", (76.6, 84.0)), ("rings", (87.5, 90.9)),
+                         ("burst", (91.0, 99.0)), ("title", (99.0, 107.0))]:
         print("%-7s short-term max %6.1f LUFS" % (name, short_term_max(mix, a, c)))
     print("true peak %.2f dBTP, LFE peak %.1f dBFS" % (true_peak_db(mix), 20 * np.log10(np.max(np.abs(mix[:, LFE])) + 1e-12)))
     write24(out, to_file_order(mix))
