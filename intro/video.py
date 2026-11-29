@@ -118,19 +118,21 @@ TRAIL_J = rng.standard_normal((70, 14, 3))
 SPLASH = rng.standard_normal((220, 3))
 
 # ------------------------------------------------------------------ exact patches: drawn after bloom, so values stay true
-SHADOW_NITS = [0.05, 0.1, 0.25, 0.5, 1.0, 2.0]
-
-
-def draw_shadow(buf, t):
-    a = sm(0.8, 2.0, t) * (1 - sm(6.3, 6.95, t))
-    if a <= 0:
-        return
-    buf[690:842, 420:1500] = 0                       # clean black behind the steps
-    for k, n in enumerate(SHADOW_NITS):
-        x = 450 + k * 175
-        buf[700:790, x:x + 145] = n * a
-        put_text(buf, "%g nits" % n, 22, x + 72, 816, 9 * a)
-    put_text(buf, "black is 0", 20, 450 + 2.5 * 175 + 72, 668, 6 * a, (0.85, 0.9, 1.0))
+def shadow_clip(u):
+    """Six squares just above black, one at a time, each labelled. Drawn without bloom so the values stay exact."""
+    buf = np.zeros((H, W, 3), np.float32)
+    a = sm(0.0, 0.4, u) * (1 - sm(6.4, 7.0, u))
+    size, gap = 200, 64
+    x0 = (W - 6 * size - 5 * gap) // 2
+    for k, (n, t0) in enumerate(zip(S.SHADOW_NITS, S.SHADOW_T)):
+        on = sm(t0, t0 + 0.35, u) * a
+        if on <= 0:
+            continue
+        x = x0 + k * (size + gap)
+        buf[430:430 + size, x:x + size] = n * on
+        put_text(buf, "%g nits" % n, 26, x + size / 2, 430 + size + 44, 12 * on)
+    put_text(buf, "the background is 0 nits: true black", 24, W / 2, 372, 8 * a * sm(3.4, 3.9, u), (0.85, 0.9, 1.0))
+    return buf
 
 
 def _cie_xy():
@@ -594,7 +596,6 @@ def old_frame(t, labels=False, chrome=True):
         draw_hit(buf, t, labels, pitch)
         draw_title(buf, t)
         buf = bloom(buf)
-    draw_shadow(buf, t)
     draw_gamut(buf, t)
     draw_hdr(buf, t)
     # scope, then the frame grows to 16:9 as the sound moves up into the heights
@@ -651,15 +652,18 @@ def colour_clip(u):
         CC = dict(c=c, reach=_triangle_reach(c), xx=xx, yy=yy, still=old_frame(34.79, chrome=False),
                   src=(GAMUT_RGB * GAMUT_MASK).astype(np.float32), sparks=_sparks())
     c, xx, yy = CC["c"], CC["xx"], CC["yy"]
-    e = sm(0.3, 2.6, u)
+    e = sm(0.3, 2.6, u) * (1 - sm(6.0, 7.4, u))          # swell, hold and play, then back into the triangle
+    play = sm(2.2, 3.2, u) * (1 - sm(5.6, 6.4, u))
     o = c * (1 - e) + np.array([W / 2, H / 2]) * e                  # the white point drifts to the centre of the frame
     dx, dy = xx - o[0], yy - o[1]
     rho = np.hypot(dx, dy)
     phi = np.arctan2(dy, dx)
     edge = np.hypot(W / 2, H / 2) * 1.02                             # far enough to cover the corners
     f = np.clip(rho / edge, 0, 1)
-    swirl = 1.4 * math.sin(math.pi * e) * (1 - f) + 0.25 * e         # a turn that unwinds as the swell settles
-    ps = phi - swirl
+    swirl = 1.4 * math.sin(math.pi * sm(0.3, 2.6, u)) * (1 - f) + 0.25 * e   # a turn that unwinds as the swell settles
+    turn = 1.7 * sm(2.2, 6.6, u) * e                                  # then the whole field turns slowly
+    f = np.clip(f + 0.05 * play * np.sin(2 * np.pi * (3.0 * f - 0.55 * u)), 0, 1)   # rings of colour ripple outwards
+    ps = phi - swirl - turn
     reach = CC["reach"][((ps + np.pi) / (2 * np.pi) * len(CC["reach"])).astype(int) % len(CC["reach"])]
     target = reach * f ** 0.4 * 0.985                              # more of the frame goes to the saturated rim than to the white middle
     d = rho * (1 - e) + target * e
@@ -672,13 +676,13 @@ def colour_clip(u):
     p, rgb, v, ph = CC["sparks"]
     k = sm(0.3, 3.0, u)
     sp = o + (p - c) * (1 + 7 * k * v)[:, None]
-    tw = np.clip(np.sin(ph + 7 * u), 0, 1) * (1 - sm(2.4, 3.4, u)) * sm(0.3, 0.6, u)
+    tw = np.clip(np.sin(ph + 7 * u), 0, 1) * (1 - sm(2.4, 3.4, u)) * sm(0.3, 0.6, u) * (u < 3.6)
     splat(buf, sp[:, 0], sp[:, 1], rgb * (240 * tw)[:, None])
     buf = bloom(buf, 0.6)
     yy = np.arange(H, dtype=np.float32)[:, None, None]
     scrim = np.clip((250 - yy) / 170, 0, 1) + np.clip((yy - (H - 230)) / 150, 0, 1)
     buf *= 1 - 0.92 * e * np.clip(scrim, 0, 1)                       # darker top and bottom so the label and caption read
-    return buf * (1 - sm(3.3, 4.0, u))
+    return buf * (1 - sm(7.2, 8.0, u))
 
 
 # ------------------------------------------------------------------ clip 2: a sunset, clipped and then tone mapped
@@ -783,8 +787,8 @@ def _tag(buf, text, x, anchor, nits):
 
 def sunset_clip(u):
     full = sunset_frame(u)
-    a = sm(0.0, 0.6, u) * (1 - sm(5.9, 6.5, u))
-    xw = int(W * sm(*S.SUNSET_WIPE, u))
+    a = sm(0.0, 0.6, u) * (1 - sm(9.4, 10.0, u))
+    xw = int(W * S.sunset_wipe(u))
     out = np.minimum(full, 60.0)                     # a screen without tone mapping: everything above its 60 nits is cut off
     out[:, :xw] = full[:, :xw]                       # tone mapping: the player fits the whole range to the screen
     out = out * a / (1 + out * (1 - a) / 100.0)     # fades compress the highlights too, so the sun does not linger alone
@@ -805,7 +809,7 @@ def frame(t, labels=False):
         buf = old_frame(old, labels)
     else:
         name, u = clip
-        buf = colour_clip(u) if name == "colour" else sunset_clip(u)
+        buf = {"colour": colour_clip, "shadow": shadow_clip, "sunset": sunset_clip}[name](u)
         cap_y = H - 92
         for t0, t1, text, _, _ in S.CLIP_CAPTIONS[name]:
             if t0 <= u <= t1:
@@ -819,8 +823,8 @@ def frame(t, labels=False):
 
 def exact_at(t):
     """The test patches keep their stated nits (no soft shoulder)."""
-    old, _ = S.old_time(t)
-    return old is not None and 35.0 <= old < 40.0
+    old, clip = S.old_time(t)
+    return (old is not None and 35.0 <= old < 40.0) or (clip is not None and clip[0] == "shadow")
 
 
 # ------------------------------------------------------------------ encoding
