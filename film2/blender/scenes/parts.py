@@ -186,42 +186,107 @@ def valley_terrain(sc, river_x, half=1500.0, step=6.0, far=8000.0):
 
 
 def land_material():
-    """Fields in patches (Voronoi cells, each its own crop colour), woods where a slow noise is high and along the
-    river, muddy banks; a fine bump so it is not plastic. Colours are dull: this is under a storm."""
+    """Farmland under a storm. Fields are Voronoi cells on a slightly warped plan (so the borders are not a grid of
+    equal polygons), each with its own crop colour and brightness, soil texture inside it, and on most fields crop rows
+    in the field's own direction. Hedges are thin, broken and of varying width; woods where a slow noise is high and
+    along the river, with a canopy texture; muddy banks. Colours stay dull: this is under a storm."""
     m = bpy.data.materials.new("land"); m.use_nodes = True; nt = m.node_tree
     bs = nt.nodes["Principled BSDF"]; bs.inputs["Roughness"].default_value = 0.9
     pos = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
-    vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 1 / 110.0; vo.inputs["Randomness"].default_value = 0.55
-    nt.links.new(pos, vo.inputs["Vector"])
-    crop = nt.nodes.new("ShaderNodeValToRGB"); cr = crop.color_ramp; cr.interpolation = "CONSTANT"
-    cols = [(0.040, 0.060, 0.022), (0.070, 0.075, 0.030), (0.055, 0.045, 0.025), (0.030, 0.050, 0.020), (0.080, 0.070, 0.040)]
+    N = nt.nodes.new
+
+    def noise(scale, detail=4, vec=pos):
+        n = N("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = scale; n.inputs["Detail"].default_value = detail
+        nt.links.new(vec, n.inputs["Vector"])
+        return n
+
+    def vmath(op, a_, b_=None, scale=None):
+        v = N("ShaderNodeVectorMath"); v.operation = op
+        nt.links.new(a_, v.inputs[0])
+        if b_ is not None:
+            nt.links.new(b_, v.inputs[1])
+        if scale is not None:
+            v.inputs["Scale"].default_value = scale
+        return v.outputs[0]
+
+    def rgb_mul(col, fac):
+        mx = N("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs[0].default_value = 1.0
+        nt.links.new(col, mx.inputs[6])
+        f = N("ShaderNodeCombineXYZ")
+        for i in range(3):
+            nt.links.new(fac, f.inputs[i])
+        nt.links.new(f.outputs[0], mx.inputs[7])
+        return mx.outputs[2]
+
+    # the plan of the fields, warped by up to about 30 m
+    warp = noise(1 / 260.0, 2)
+    half = N("ShaderNodeCombineXYZ"); half.inputs[0].default_value = half.inputs[1].default_value = 0.5
+    centred = vmath("SUBTRACT", warp.outputs["Color"], half.outputs[0])
+    plan = vmath("ADD", pos, vmath("SCALE", centred, scale=60.0))
+    vo = N("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 1 / 110.0; vo.inputs["Randomness"].default_value = 0.8
+    nt.links.new(plan, vo.inputs["Vector"])
+    cell = N("ShaderNodeSeparateColor"); nt.links.new(vo.outputs["Color"], cell.inputs[0])
+    crop = N("ShaderNodeValToRGB"); cr = crop.color_ramp; cr.interpolation = "CONSTANT"
+    cols = [(0.040, 0.058, 0.024), (0.064, 0.068, 0.032), (0.052, 0.045, 0.028), (0.034, 0.050, 0.022), (0.070, 0.064, 0.038)]
     cr.elements[0].color = (*cols[0], 1); cr.elements[1].position = 0.2; cr.elements[1].color = (*cols[1], 1)
     for i, c in enumerate(cols[2:]):
         e = cr.elements.new(0.4 + 0.2 * i); e.color = (*c, 1)
     nt.links.new(vo.outputs["Color"], crop.inputs["Fac"])
-    # hedges: thin dark lines on the cell borders
-    ve = nt.nodes.new("ShaderNodeTexVoronoi"); ve.feature = "DISTANCE_TO_EDGE"; ve.inputs["Scale"].default_value = 1 / 110.0; ve.inputs["Randomness"].default_value = 0.55
-    nt.links.new(pos, ve.inputs["Vector"])
-    hedge = C.math_node(nt, "LESS_THAN", ve.outputs["Distance"], 0.016)
+    # each field a little lighter or darker; soil and growth uneven inside it
+    field_var = C.math_node(nt, "ADD", 0.8, C.math_node(nt, "MULTIPLY", cell.outputs[1], 0.4))
+    soil = noise(1 / 14.0, 5)
+    inside = C.math_node(nt, "ADD", 0.72, C.math_node(nt, "MULTIPLY", soil.outputs["Fac"], 0.56))
+    # crop rows about 5 m apart, each field turned its own way; about two fields in three have them
+    rot = N("ShaderNodeVectorRotate"); rot.rotation_type = "Z_AXIS"
+    nt.links.new(pos, rot.inputs["Vector"]); nt.links.new(C.math_node(nt, "MULTIPLY", cell.outputs[0], 6.2832), rot.inputs["Angle"])
+    rx = N("ShaderNodeSeparateXYZ"); nt.links.new(rot.outputs[0], rx.inputs[0])
+    wave = C.math_node(nt, "SINE", C.math_node(nt, "MULTIPLY", rx.outputs[0], 1.2566))
+    has_rows = C.math_node(nt, "GREATER_THAN", cell.outputs[2], 0.33)
+    rows = C.math_node(nt, "ADD", 1.0, C.math_node(nt, "MULTIPLY", C.math_node(nt, "MULTIPLY", wave, has_rows), 0.1))
+    fields = rgb_mul(rgb_mul(rgb_mul(crop.outputs[0], field_var), inside), rows)
+    # hedges: thin, of varying width, with gaps
+    ve = N("ShaderNodeTexVoronoi"); ve.feature = "DISTANCE_TO_EDGE"; ve.inputs["Scale"].default_value = 1 / 110.0
+    ve.inputs["Randomness"].default_value = 0.8
+    nt.links.new(plan, ve.inputs["Vector"])
+    hw = noise(1 / 40.0, 3)
+    width = C.math_node(nt, "ADD", 0.002, C.math_node(nt, "MULTIPLY", hw.outputs["Fac"], 0.012))
+    gaps = C.math_node(nt, "GREATER_THAN", noise(1 / 90.0, 2).outputs["Fac"], 0.42)
+    hedge = C.math_node(nt, "MULTIPLY", C.math_node(nt, "LESS_THAN", ve.outputs["Distance"], width), gaps)
     # woods: a slow noise, plus a band along the river
-    wn = nt.nodes.new("ShaderNodeTexNoise"); wn.inputs["Scale"].default_value = 1 / 300.0; wn.inputs["Detail"].default_value = 6
-    nt.links.new(pos, wn.inputs["Vector"])
-    attr = nt.nodes.new("ShaderNodeAttribute"); attr.attribute_name = "river_dist"
+    wn = noise(1 / 300.0, 6)
+    attr = N("ShaderNodeAttribute"); attr.attribute_name = "river_dist"
     near = C.math_node(nt, "LESS_THAN", attr.outputs["Fac"], 70.0)
     woods = C.math_node(nt, "MAXIMUM", C.math_node(nt, "GREATER_THAN", wn.outputs["Fac"], 0.58), near)
-    woods = C.math_node(nt, "MAXIMUM", woods, hedge)
-    mix1 = nt.nodes.new("ShaderNodeMix"); mix1.data_type = "RGBA"
-    nt.links.new(woods, mix1.inputs[0]); nt.links.new(crop.outputs[0], mix1.inputs[6]); mix1.inputs[7].default_value = (0.012, 0.022, 0.010, 1)
+    trees = C.math_node(nt, "MAXIMUM", woods, hedge)
+    canopy = noise(1 / 5.0, 4)
+    leaf_rgb = N("ShaderNodeRGB"); leaf_rgb.outputs[0].default_value = (0.014, 0.025, 0.011, 1)
+    leaf = rgb_mul(leaf_rgb.outputs[0], C.math_node(nt, "ADD", 0.55, canopy.outputs["Fac"]))
+    mix1 = N("ShaderNodeMix"); mix1.data_type = "RGBA"
+    nt.links.new(trees, mix1.inputs[0]); nt.links.new(fields, mix1.inputs[6]); nt.links.new(leaf, mix1.inputs[7])
     bank = C.math_node(nt, "LESS_THAN", attr.outputs["Fac"], 26.0)
-    mix2 = nt.nodes.new("ShaderNodeMix"); mix2.data_type = "RGBA"
+    mix2 = N("ShaderNodeMix"); mix2.data_type = "RGBA"
     nt.links.new(bank, mix2.inputs[0]); nt.links.new(mix1.outputs[2], mix2.inputs[6]); mix2.inputs[7].default_value = (0.05, 0.042, 0.032, 1)
     nt.links.new(mix2.outputs[2], bs.inputs["Base Color"])
-    bn = nt.nodes.new("ShaderNodeTexNoise"); bn.inputs["Scale"].default_value = 1 / 3.0; bn.inputs["Detail"].default_value = 8
-    nt.links.new(pos, bn.inputs["Vector"])
-    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.6; bump.inputs["Distance"].default_value = 1.5
-    tall = C.math_node(nt, "ADD", bn.outputs["Fac"], C.math_node(nt, "MULTIPLY", woods, 1.5))
+    bn = noise(1 / 3.0, 8)
+    bump = N("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.6; bump.inputs["Distance"].default_value = 1.5
+    tall = C.math_node(nt, "ADD", C.math_node(nt, "ADD", bn.outputs["Fac"], C.math_node(nt, "MULTIPLY", trees, 1.5)),
+                       C.math_node(nt, "MULTIPLY", canopy.outputs["Fac"], trees))
     nt.links.new(tall, bump.inputs["Height"]); nt.links.new(bump.outputs[0], bs.inputs["Normal"])
     return m
+
+
+def ripples(mat, strength=0.25):
+    """Give a water material a fine ripple, stretched along the flow (y), so it does not read as flat grey."""
+    nt = mat.node_tree
+    bs = nt.nodes["Principled BSDF"]
+    pos = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+    mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1 / 1.2, 1 / 5.0, 1.0)
+    nt.links.new(pos, mp.inputs["Vector"])
+    n = nt.nodes.new("ShaderNodeTexNoise"); n.inputs["Detail"].default_value = 6; n.inputs["Scale"].default_value = 1.0
+    nt.links.new(mp.outputs[0], n.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = strength; bump.inputs["Distance"].default_value = 0.2
+    nt.links.new(n.outputs["Fac"], bump.inputs["Height"]); nt.links.new(bump.outputs[0], bs.inputs["Normal"])
+    return mat
 
 
 def underwater(cam, sc, f_hit, n, fps):

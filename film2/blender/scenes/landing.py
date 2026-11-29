@@ -88,6 +88,8 @@ def build(sc):
     key = bpy.data.lights.new("key", "SPOT"); key.spot_size = C.deg(25); key.spot_blend = 0.6; key.energy = 400
     key.color = (0.8, 0.88, 1.0); key.shadow_soft_size = 0.3
     ko = C.link(bpy.data.objects.new("key", key), sc); C.aim(ko, (1.2, 1.5, 5.0), (0, 0, 1.0))
+    for f, en in [(1, 0.0), (f_of(t0 + 0.9), 400.0)]:      # out of the dark: the light comes up, it does not switch on
+        key.energy = en; key.keyframe_insert("energy", frame=f)
     core = bpy.data.lights.new("core", "POINT"); core.color = (1.0, 0.8, 0.55); core.shadow_soft_size = 0.2
     co = C.link(bpy.data.objects.new("core", core), sc); co.location = (0, 0, 0.35); core.shadow_soft_size = 0.35
     core.specular_factor = 0.0                    # no mirror image of the light itself in the black glass

@@ -53,8 +53,8 @@ def eevee(sc, res=(1920, 1080), samples=64, motion_blur=True):
     e = sc.eevee
     e.taa_render_samples = samples
     e.use_raytracing = True
-    e.volumetric_tile_size = "4"
-    e.volumetric_samples = 96
+    e.volumetric_tile_size = "2"                 # finer volume cells: less stepping in light cones
+    e.volumetric_samples = 128
     e.use_volumetric_shadows = True
     sc.render.resolution_x, sc.render.resolution_y = res
     sc.render.resolution_percentage = 100

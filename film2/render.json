@@ -1,6 +1,6 @@
 {
-  "milestone": "M1.7",
-  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.7: the new Wavefront title (the droplets gather into a point, a line of light, the name), with its music.",
+  "milestone": "M1.8",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.8, before the paid final: farmland with texture, crop rows and thin broken hedges instead of flat cells; ripples on the river; the landing light comes up out of the dark instead of switching on at 85.5 s; finer Eevee volume cells.",
   "res": "640x360",
   "samples": {
     "eevee": 16,
@@ -15,9 +15,11 @@
     "46167004768",
     "46208439168",
     "46228143956",
-    "46250970882"
+    "46250970882",
+    "46266885167"
   ],
   "render": [
-    "title"
+    "sky",
+    "landing"
   ]
 }
