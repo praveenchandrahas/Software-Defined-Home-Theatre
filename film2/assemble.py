@@ -86,6 +86,8 @@ def main():
     for p in glob.glob(os.path.join(a.frames, "**", "*.exr"), recursive=True):
         base = os.path.basename(p)[:-4]
         scene, engine, num = base.rsplit("_", 2)
+        if scene in T.SCENES and engine != T.SCENES[scene][2]:
+            continue                             # frames an earlier run made with another engine (the old Eevee title)
         files[(scene, int(num))] = p
     stock = {}
     for name, sid, s0, s1, t_in, *_ in T.STOCK:
