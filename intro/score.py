@@ -12,8 +12,9 @@ FS = 48000
 # on that first cut ("old time"). film_time() and old_time() convert. Inside a clip old_time() returns None.
 OLD_DUR = 60.0
 SPLICES = [          # (old time of the cut, old time where it resumes, length of the clip in s, name)
-    (34.8, 35.0, 4.0, "colour"),      # after the Rec.709 chart: every colour inside the triangle at once
-    (39.9, 39.9, 6.5, "sunset"),      # after the tone-mapping patches: a sunset, clipped and then tone mapped
+    (34.8, 35.0, 8.0, "colour"),      # after the Rec.709 chart: every colour inside the triangle at once
+    (35.0, 35.0, 7.0, "shadow"),      # then the dark end: six steps just above black (moved here from the opening)
+    (39.9, 39.9, 10.0, "sunset"),     # after the tone-mapping patches: a sunset, clipped and then tone mapped
 ]
 DUR = OLD_DUR + sum(n - (b - a) for a, b, n, _ in SPLICES)
 
@@ -136,13 +137,12 @@ CAPTIONS = [
     (28.6, 31.3, "Colour has its places too.", "Colour has its places too.", -25.0),
     (31.6, 34.8, "Inside this triangle: Rec.709.", "Inside this triangle: Rec seven oh nine.", -25.0),
     (35.8, 39.2, "And light is mapped to fit this screen.", "And light is mapped to fit this screen.", -25.0),
-    (40.25, 42.15, "Leave the remote where it is.", "Leave the remote where it is.", -30.0),
-    (54.2, 57.0, None, "Software defined home theatre.", -24.0),
+    (40.25, 42.15, "From silence to thunder.", "From silence, to thunder.", -30.0),
+    (54.2, 57.0, None, "Wavefront. Immerse your senses.", -24.0),
 ]
 
 # What each stretch is showing: (in, out, heading, description)
 LABELS = [
-    (0.5, 7.0, "SHADOW DETAIL", "six squares from 0.05 to 2 nits, just above black: in a dark room all six can be told apart"),
     (7.4, 15.8, "OBJECT PANNING", "eight sounds moving around the seat"),
     (16.0, 19.8, "ASPECT RATIO", "scope opening to the full 16:9 frame"),
     (20.1, 27.6, "HEIGHT CHANNELS", "sound from the two ceiling speakers"),
@@ -159,15 +159,26 @@ HDR_T = [35.3, 36.0, 36.7, 37.4, 38.1]
 
 # The spliced clips, in seconds from the start of each clip: captions (in, out, caption, spoken line, LUFS), labels.
 CLIP_CAPTIONS = {
-    "colour": [(0.7, 3.4, "Every colour this screen can show.", "Every colour this screen can show.", -25.0)],
+    "colour": [(0.7, 3.4, "Every colour this screen can show.", "Every colour this screen can show.", -25.0),
+               (3.9, 6.9, "Red, green, blue, and every mix between them.", "Red, green, blue, and every mix between them.", -25.0)],
+    "shadow": [(0.6, 3.4, "These six squares are barely above black.", "These six squares are barely above black.", -27.0),
+               (3.8, 6.5, "In a dark room, you should see every one.", "In a dark room, you should see every one.", -27.0)],
     "sunset": [(0.6, 3.0, "Without it, the brightest light is cut off.", "Without it, the brightest light is cut off.", -25.0),
                (3.4, 5.9, "With it, the sky keeps its detail.", "With it, the sky keeps its detail.", -25.0)],
 }
 CLIP_LABELS = {
-    "colour": [(0.0, 3.6, "COLOUR GAMUT", "every colour inside the Rec.709 triangle, at full saturation; not a wider gamut")],
-    "sunset": [(0.3, 6.1, "HDR10 TONE MAPPING", "a sunset with highlights up to 1000 nits, on a projector that reaches 60")],
+    "colour": [(0.0, 7.6, "COLOUR GAMUT", "every colour inside the Rec.709 triangle, at full saturation; not a wider gamut")],
+    "shadow": [(0.2, 6.8, "SHADOW DETAIL", "squares of 0.05, 0.1, 0.25, 0.5, 1 and 2 nits on true black (0 nits)")],
+    "sunset": [(0.3, 9.6, "HDR10 TONE MAPPING", "a sunset with highlights up to 1000 nits, on a projector that reaches 60")],
 }
-SUNSET_WIPE = (3.0, 5.0)                         # the line between clipped and tone mapped crosses the frame
+SHADOW_NITS = [0.05, 0.1, 0.25, 0.5, 1.0, 2.0]
+SHADOW_T = [0.7 + 0.45 * k for k in range(6)]     # each square appears on its own
+
+
+def sunset_wipe(u):
+    """How far (0..1) the line between tone mapped (left) and clipped (right) has crossed the frame: to the middle,
+    a hold there to compare the two halves, then the rest of the way."""
+    return 0.5 * smooth(3.0, 4.6, u) + 0.5 * smooth(7.2, 8.4, u)
 
 
 def all_captions():

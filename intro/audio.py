@@ -1,5 +1,5 @@
 """Synthesise every sound and pan it to 5.1.2 along the score's paths. Writes a 7.1-ordered 24-bit WAV."""
-import sys, wave
+import math, sys, wave
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
@@ -212,30 +212,50 @@ def scene_title():
 
 
 # ---------------------------------------------------------------- the two spliced clips, each on a bus of its own length
-def clip_colour(d=4.0):
-    """The triangle bursts open: a bright chord opens out to every speaker, with sparks of bells all round."""
+def clip_colour(d=8.0):
+    """The triangle bursts open: a bright chord opens out to every speaker, sparks of bells all round; while the colours
+    turn, a slow arpeggio circles the room with them; then everything draws back in."""
     b = np.zeros((int(d * FS), 8))
     t = tt(1.4)
     whoosh = filt(noise(1.4), "bandpass", [1500, 9000], 2) * np.sin(np.pi * t / 1.4) ** 2
     place(b, whoosh, 0.3, lambda u: S.polar(-40 + 80 * S.smooth(0.3, 1.7, u), 15 + 40 * S.smooth(0.3, 1.7, u), 2.4), 0.05, 0.4)
-    pad(b, 0.35, 3.65, [587.33, 739.99, 880.0, 1174.66], ["C"], 0.16, 0.25, 1.0, 6000)
-    pad(b, 0.6, 3.4, [587.33, 739.99, 880.0, 1174.66, 1479.98], ["FL", "FR", "TFL", "TFR"], 0.13, 0.9, 1.1, 7000)
-    pad(b, 1.0, 3.0, [293.66, 440.0, 587.33], ["SL", "SR"], 0.15, 1.0, 1.2, 4000)
+    pad(b, 0.35, 7.4, [587.33, 739.99, 880.0, 1174.66], ["C"], 0.16, 0.25, 1.6, 6000)
+    pad(b, 0.6, 7.1, [587.33, 739.99, 880.0, 1174.66, 1479.98], ["FL", "FR", "TFL", "TFR"], 0.13, 0.9, 1.6, 7000)
+    pad(b, 1.0, 6.6, [293.66, 440.0, 587.33], ["SL", "SR"], 0.15, 1.0, 1.6, 4000)
     g = np.random.default_rng(23)
     scale = [1174.66, 1318.51, 1479.98, 1760.0, 1975.53, 2349.32, 2637.02, 2959.96]
     for k in range(46):                              # sparks, thinning out as they fly
         t0 = 0.35 + 2.6 * g.random() ** 1.6
         p = S.polar(g.uniform(-180, 180), g.uniform(-5, 70), 2.5)
         place(b, bell(float(g.choice(scale)), 1.2, 3.5), t0, static(p), 0.05 * (1 - (t0 - 0.35) / 3.2))
+    arp = [880.0, 1108.73, 1318.51, 1760.0, 1318.51, 1108.73]
+    for k in range(14):                              # the arpeggio turns round the room as the colours turn
+        t0 = 2.6 + 0.26 * k
+        az = -60 - 26 * k
+        place(b, bell(arp[k % len(arp)], 1.6, 2.2), t0, static(S.polar(az, 20 + 10 * math.sin(k), 2.4)), 0.07)
+    t = tt(1.4)                                      # drawing back in: a reversed whoosh to the centre
+    back = filt(noise(1.4), "bandpass", [1200, 7000], 2) * np.sin(np.pi * t / 1.4) ** 2
+    place(b, back, 5.9, lambda u: S.polar(0, 50 * (1 - S.smooth(5.9, 7.3, u)), 2.4), 0.04, 0.5)
     return b
 
 
-def clip_sunset(d=6.5):
-    """Waves round the seat and a warm chord, muffled while the picture is clipped, opening up as the line crosses."""
+def clip_shadow(d=7.0):
+    """Quiet: one soft note as each square appears, rising."""
+    b = np.zeros((int(d * FS), 8))
+    for k, t0 in enumerate(S.SHADOW_T):
+        direct(b, bell([392.0, 440.0, 493.88, 587.33, 659.25, 783.99][k], 2.4, 1.4), t0, [["FL", "C", "FR"][k % 3]], 0.3)
+    air = filt(noise(d), "bandpass", [500, 2500], 2) * env(int(d * FS), 1.0, 1.0)
+    direct(b, air, 0.0, ["SL", "SR"], 0.006)
+    return b
+
+
+def clip_sunset(d=10.0):
+    """Waves round the seat and a warm chord, muffled while the picture is clipped, opening up as the line crosses
+    (half open while the frame is split), and a tone that rides the line across the front."""
     b = np.zeros((int(d * FS), 8))
     n = int(d * FS)
     now = np.arange(n) / FS
-    wipe = S.smooth(*S.SUNSET_WIPE, now)
+    wipe = S.sunset_wipe(now)
     for nm, ph in [("FL", 0.0), ("FR", 1.3), ("SL", 2.6), ("SR", 3.9)]:
         w = filt(noise(d), "low", 900, 2) + 0.35 * filt(noise(d), "bandpass", [1500, 6000], 2) * wipe
         swell = 0.55 + 0.45 * np.sin(2 * np.pi * now / 3.1 + ph) ** 2
@@ -249,9 +269,9 @@ def clip_sunset(d=6.5):
         dull = filt(x, "low", 450, 2)                # cut off: the top of the chord is missing
         x = dull * (1 - wipe) + filt(x, "low", 5000, 2) * wipe
         direct(b, x, 0.0, [nm], 0.12 if nm in ("C", "FL", "FR") else 0.08)
-    a0, a1 = S.SUNSET_WIPE
-    glide = bell(880.0, a1 - a0 + 1.0, 0.9) + 0.6 * bell(1318.51, a1 - a0 + 1.0, 1.1)
-    place(b, glide, a0, lambda u: S.polar(-60 + 120 * S.smooth(a0, a1, u), 12, 2.4), 0.12)
+    for t0, f in [(3.0, 880.0), (7.2, 1318.51)]:     # a tone rides the line each time it moves
+        glide = bell(f, 2.6, 0.9) + 0.6 * bell(f * 1.5, 2.6, 1.1)
+        place(b, glide, t0, lambda u: S.polar(-60 + 120 * float(S.sunset_wipe(u)), 12, 2.4), 0.12)
     return b
 
 
@@ -308,7 +328,7 @@ def voice_track(folder, n):
     return v, duck
 
 
-CLIPS = {"colour": (clip_colour, -26.0), "sunset": (clip_sunset, -28.0)}
+CLIPS = {"colour": (clip_colour, -26.0), "shadow": (clip_shadow, -33.0), "sunset": (clip_sunset, -28.0)}
 XF = 0.25                                            # crossfade at each splice, seconds
 
 
@@ -321,6 +341,8 @@ def splice(old, clips):
     resumes = [0.0] + [b for _, b, _, _ in S.SPLICES]
     for k, r in enumerate(resumes):                  # each stretch of the old film, from one resume to the next cut
         i0 = max(int(round(r * FS)) - (xf if k else 0), 0)
+        if k < len(cuts) and cuts[k][0] <= r:          # two clips back to back: no old film between them
+            continue
         i1 = int(round(cuts[k][0] * FS)) + xf if k < len(cuts) else len(old)
         o0 = int(round(S.film_time(r) * FS)) - (xf if k else 0)
         seg = old[i0:i1].copy()
@@ -386,7 +408,8 @@ if __name__ == "__main__":
     F = S.film_time
     spans = dict((nm, (st, st + n)) for st, n, nm in S.clip_spans())
     for name, a, b in [("open", 0, 7), ("orbit", 8, 16), ("rain", 19, 27), ("frame", 16, 19.6), ("gamut", 28, 34.8)] + \
-            [("colour",) + spans["colour"]] + [("hdr", F(35), F(39.2))] + [("sunset",) + spans["sunset"]] + [("hit", F(44.5), F(50)), ("title", F(52), F(58))]:
+            [("colour",) + spans["colour"], ("shadow",) + spans["shadow"]] + [("hdr", F(35), F(39.2))] + [("sunset",) + spans["sunset"]] + \
+            [("hit", F(44.5), F(50)), ("title", F(52), F(58))]:
         print("  %-8s %5.1f-%5.1f s  short-term max %.1f LUFS" % (name, a, b, short_term_max(mix, a, b)))
     print("silence %.2f-%.2f s peak:" % (F(42.2), F(42.95)), np.max(np.abs(mix[int(F(42.2) * FS):int(F(42.95) * FS)])))
     print("peak per channel (dBFS):", {n: round(float(20 * np.log10(np.max(np.abs(mix[:, i])) + 1e-12)), 1) for i, n in enumerate(NAMES)})
