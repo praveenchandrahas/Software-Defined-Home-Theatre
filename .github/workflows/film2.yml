@@ -142,7 +142,12 @@ jobs:
           mkdir -p frames/old
           for id in $REUSE; do
             echo "downloading frames from run $id"
-            gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'frames-*' -D "dl-$id"
+            for try in 1 2 3; do      # GitHub's artifact API sometimes answers 502; try again before giving up
+              rm -rf "dl-$id"
+              gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'frames-*' -D "dl-$id" && break
+              [ "$try" = 3 ] && exit 1
+              echo "download failed, trying again in 20 s"; sleep 20
+            done
             find "dl-$id" -name '*.exr' -exec cp -f {} frames/old/ \;
           done
           for s in $RENDERED; do rm -f frames/old/"${s}"_*.exr; done
