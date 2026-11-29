@@ -36,7 +36,7 @@ STOCK = [("water", 16478161, 18.0, 30.0, 0.2),            # rain on water, close
          ("meadow", 15204084, 65.0, 69.0, 4.5, 0.9, False),     # out of the gorge: low and fast over green grass
          ("mist", 28701877, 69.0, 73.0, 0.8, 0.9, False),       # green mountains in cloud
          ("peaks", 10976054, 73.0, 79.0, 10.0, 0.9, False),     # snow on the peaks, where rivers start; then up to orbit
-         ("orbit", 30623, 79.0, 86.2, 3.0, 0.9, False, 450.0)]  # NASA, ISS 4K reel 1 (public domain): a real sunrise over the limb
+         ("orbit", 30623, 79.0, 86.2, 8.0, 0.9, False, 450.0)]  # NASA, ISS 4K reel 1 (public domain): a real sunrise over the limb
 # Candidate water clips and how their drops land (for tools/stock_events.py): (Pexels id, in-point, mode)
 WATER_CANDIDATES = [(16392053, 4.0, "point"), (16478161, 0.2, "novel")]
 
