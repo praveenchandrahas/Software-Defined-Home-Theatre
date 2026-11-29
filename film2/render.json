@@ -1,6 +1,6 @@
 {
-  "milestone": "M1.8",
-  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.8, before the paid final: farmland with texture, crop rows and thin broken hedges instead of flat cells; ripples on the river; the landing light comes up out of the dark instead of switching on at 85.5 s; finer Eevee volume cells at full size. M1.8b: landing again with draft volume cells (run 46271737245 took over an hour per landing chunk on CI); sky from 46271737245.",
+  "milestone": "M1.8c",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.8c, before the paid final: farmland laid out in strips cut into fields of mixed lengths (Voronoi cells read as a mosaic), soil texture, crop rows along or across each field, thin broken hedges, canopy texture; ripples on the river; the landing light comes up out of the dark instead of switching on at 85.5 s; finer Eevee volume cells at full size only.",
   "res": "640x360",
   "samples": {
     "eevee": 16,
@@ -16,10 +16,10 @@
     "46208439168",
     "46228143956",
     "46250970882",
-    "46266885167",
-    "46271737245"
+    "46266885167"
   ],
   "render": [
+    "sky",
     "landing"
   ]
 }

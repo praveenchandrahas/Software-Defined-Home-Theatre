@@ -186,9 +186,9 @@ def valley_terrain(sc, river_x, half=1500.0, step=6.0, far=8000.0):
 
 
 def land_material():
-    """Farmland under a storm. Fields are Voronoi cells on a slightly warped plan (so the borders are not a grid of
-    equal polygons), each with its own crop colour and brightness, soil texture inside it, and on most fields crop rows
-    in the field's own direction. Hedges are thin, broken and of varying width; woods where a slow noise is high and
+    """Farmland under a storm. Fields are laid out in strips cut into fields of mixed lengths, on a turned and slightly
+    warped plan, each with its own crop colour and brightness, soil texture inside it, and on most fields crop rows
+    along or across the field. Hedges are thin, broken and of varying width; woods where a slow noise is high and
     along the river, with a canopy texture; muddy banks. Colours stay dull: this is under a storm."""
     m = bpy.data.materials.new("land"); m.use_nodes = True; nt = m.node_tree
     bs = nt.nodes["Principled BSDF"]; bs.inputs["Roughness"].default_value = 0.9
@@ -222,36 +222,51 @@ def land_material():
     warp = noise(1 / 260.0, 2)
     half = N("ShaderNodeCombineXYZ"); half.inputs[0].default_value = half.inputs[1].default_value = 0.5
     centred = vmath("SUBTRACT", warp.outputs["Color"], half.outputs[0])
-    plan = vmath("ADD", pos, vmath("SCALE", centred, scale=60.0))
-    vo = N("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 1 / 110.0; vo.inputs["Randomness"].default_value = 0.8
-    nt.links.new(plan, vo.inputs["Vector"])
-    cell = N("ShaderNodeSeparateColor"); nt.links.new(vo.outputs["Color"], cell.inputs[0])
+    warped = vmath("ADD", pos, vmath("SCALE", centred, scale=35.0))
+    # Fields as farmland is actually laid out: strips 50-90 m deep, cut across into fields 50-250 m long, each strip
+    # with its own field lengths and offset; the whole plan turned and gently warped. (Voronoi cells read as a mosaic.)
+    mp = N("ShaderNodeMapping"); mp.inputs["Rotation"].default_value = (0, 0, 0.38)
+    nt.links.new(warped, mp.inputs["Vector"])
+    xyz = N("ShaderNodeSeparateXYZ"); nt.links.new(mp.outputs[0], xyz.inputs[0])
+    px, py = xyz.outputs[0], xyz.outputs[1]
+    M = lambda op, a_, b_=None: C.math_node(nt, op, a_, b_)
+    row_h = 70.0
+    row = M("FLOOR", M("DIVIDE", py, row_h))
+    rn = N("ShaderNodeTexWhiteNoise"); rn.noise_dimensions = "1D"; nt.links.new(row, rn.inputs["W"])
+    rr = rn.outputs["Value"]
+    width = M("ADD", 50.0, M("MULTIPLY", rr, 200.0))
+    xs = M("DIVIDE", M("ADD", px, M("MULTIPLY", rr, 977.0)), width)
+    col = M("FLOOR", xs)
+    cid = N("ShaderNodeCombineXYZ"); nt.links.new(col, cid.inputs[0]); nt.links.new(row, cid.inputs[1])
+    cn = N("ShaderNodeTexWhiteNoise"); cn.noise_dimensions = "3D"; nt.links.new(cid.outputs[0], cn.inputs["Vector"])
+    cell = N("ShaderNodeSeparateColor"); nt.links.new(cn.outputs["Color"], cell.inputs[0])
+    fx = M("FRACT", xs); fy = M("FRACT", M("DIVIDE", py, row_h))
+    edge = M("MINIMUM", M("MULTIPLY", M("MINIMUM", fx, M("SUBTRACT", 1.0, fx)), width),
+             M("MULTIPLY", M("MINIMUM", fy, M("SUBTRACT", 1.0, fy)), row_h))          # metres to the field's border
     crop = N("ShaderNodeValToRGB"); cr = crop.color_ramp; cr.interpolation = "CONSTANT"
-    cols = [(0.040, 0.058, 0.024), (0.064, 0.068, 0.032), (0.052, 0.045, 0.028), (0.034, 0.050, 0.022), (0.070, 0.064, 0.038)]
+    cols = [(0.042, 0.056, 0.026), (0.058, 0.062, 0.032), (0.052, 0.047, 0.030), (0.038, 0.052, 0.025), (0.062, 0.058, 0.036)]
     cr.elements[0].color = (*cols[0], 1); cr.elements[1].position = 0.2; cr.elements[1].color = (*cols[1], 1)
     for i, c in enumerate(cols[2:]):
         e = cr.elements.new(0.4 + 0.2 * i); e.color = (*c, 1)
-    nt.links.new(vo.outputs["Color"], crop.inputs["Fac"])
+    nt.links.new(cn.outputs["Value"], crop.inputs["Fac"])
     # each field a little lighter or darker; soil and growth uneven inside it
     field_var = C.math_node(nt, "ADD", 0.8, C.math_node(nt, "MULTIPLY", cell.outputs[1], 0.4))
     soil = noise(1 / 14.0, 5)
     inside = C.math_node(nt, "ADD", 0.72, C.math_node(nt, "MULTIPLY", soil.outputs["Fac"], 0.56))
     # crop rows about 5 m apart, each field turned its own way; about two fields in three have them
     rot = N("ShaderNodeVectorRotate"); rot.rotation_type = "Z_AXIS"
-    nt.links.new(pos, rot.inputs["Vector"]); nt.links.new(C.math_node(nt, "MULTIPLY", cell.outputs[0], 6.2832), rot.inputs["Angle"])
+    nt.links.new(pos, rot.inputs["Vector"])                       # rows run along the field or across it
+    nt.links.new(C.math_node(nt, "ADD", 0.38, C.math_node(nt, "MULTIPLY", C.math_node(nt, "GREATER_THAN", cell.outputs[0], 0.5), 1.5708)), rot.inputs["Angle"])
     rx = N("ShaderNodeSeparateXYZ"); nt.links.new(rot.outputs[0], rx.inputs[0])
     wave = C.math_node(nt, "SINE", C.math_node(nt, "MULTIPLY", rx.outputs[0], 1.2566))
     has_rows = C.math_node(nt, "GREATER_THAN", cell.outputs[2], 0.33)
-    rows = C.math_node(nt, "ADD", 1.0, C.math_node(nt, "MULTIPLY", C.math_node(nt, "MULTIPLY", wave, has_rows), 0.1))
+    rows = C.math_node(nt, "ADD", 1.0, C.math_node(nt, "MULTIPLY", C.math_node(nt, "MULTIPLY", wave, has_rows), 0.06))
     fields = rgb_mul(rgb_mul(rgb_mul(crop.outputs[0], field_var), inside), rows)
     # hedges: thin, of varying width, with gaps
-    ve = N("ShaderNodeTexVoronoi"); ve.feature = "DISTANCE_TO_EDGE"; ve.inputs["Scale"].default_value = 1 / 110.0
-    ve.inputs["Randomness"].default_value = 0.8
-    nt.links.new(plan, ve.inputs["Vector"])
     hw = noise(1 / 40.0, 3)
-    width = C.math_node(nt, "ADD", 0.002, C.math_node(nt, "MULTIPLY", hw.outputs["Fac"], 0.012))
+    hedge_w = C.math_node(nt, "ADD", 0.3, C.math_node(nt, "MULTIPLY", hw.outputs["Fac"], 2.2))   # 0.3-2.5 m each side
     gaps = C.math_node(nt, "GREATER_THAN", noise(1 / 90.0, 2).outputs["Fac"], 0.42)
-    hedge = C.math_node(nt, "MULTIPLY", C.math_node(nt, "LESS_THAN", ve.outputs["Distance"], width), gaps)
+    hedge = C.math_node(nt, "MULTIPLY", C.math_node(nt, "LESS_THAN", edge, hedge_w), gaps)
     # woods: a slow noise, plus a band along the river
     wn = noise(1 / 300.0, 6)
     attr = N("ShaderNodeAttribute"); attr.attribute_name = "river_dist"
