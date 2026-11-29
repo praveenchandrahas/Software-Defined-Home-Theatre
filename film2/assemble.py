@@ -25,9 +25,11 @@ def stock_frames(path, t_in, dur, w, h):
                         "-of", "csv=p=0", path], capture_output=True, text=True, check=True).stdout.strip()
     num, den = r.split("/")
     fps = int(num) / int(den)
-    timing = f"setpts=N/({T.FPS}*TB)" if abs(fps - T.FPS) / T.FPS < 0.05 else f"fps={T.FPS}"
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t_in), "-i", path, "-vf",
-                          f"{timing},scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},format=rgb24", "-frames:v", str(int(dur * T.FPS) + 2),
+    timing = f"setpts=N/({T.FPS}*TB)" if abs(fps - T.FPS) / T.FPS < 0.05 else f"setpts=PTS-STARTPTS,fps={T.FPS}"
+    # start by counting frames, not by seeking: some files (NASA's reel) carry timestamps that make -ss land seconds early
+    k0 = int(round(t_in * fps))
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf",
+                          f"select='gte(n\\,{k0})',{timing},scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},format=rgb24", "-frames:v", str(int(dur * T.FPS) + 2),
                           "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
     print("stock %s: %.3f fps, %s" % (os.path.basename(path), fps, timing), flush=True)
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)
