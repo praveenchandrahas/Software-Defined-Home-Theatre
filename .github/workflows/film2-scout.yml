@@ -2,9 +2,7 @@ name: film2 stock scout
 # Downloads the candidate stock clips for the valleys and the storm and makes contact sheets with
 # light, colour, movement and flash numbers, so a clip can be chosen by looking rather than guessing.
 on:
-  push:
-    paths: [film2/stock.json, film2/tools/scout.py, .github/workflows/film2-scout.yml]
-  workflow_dispatch:
+  workflow_dispatch: {}      # run by hand (gh workflow run): scouting tools, not part of the film build
 permissions:
   contents: read
 concurrency:

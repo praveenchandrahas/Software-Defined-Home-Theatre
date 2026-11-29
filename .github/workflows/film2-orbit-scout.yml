@@ -4,9 +4,7 @@ name: film2 orbit and thunder scout
 #    as contact sheets with time stamps, so a sunrise over the Earth's edge can be found by looking;
 #  - the thunder: CC0 field recordings on Freesound, measured, with spectrograms.
 on:
-  push:
-    paths: [film2/tools/sheet.py, film2/tools/thunder_scout.py, .github/workflows/film2-orbit-scout.yml]
-  workflow_dispatch:
+  workflow_dispatch: {}      # run by hand (gh workflow run): scouting tools, not part of the film build
 permissions:
   contents: read
 concurrency:
