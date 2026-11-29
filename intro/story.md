@@ -14,8 +14,8 @@ Colour has its places too. Red, green and blue take their corners, and everythin
 
 Now the lights go out. You know this moment: the quiet scene, just before the loud one, with your thumb already on the volume button.
 
-Leave the remote where it is.
+From silence to thunder.
 
 Something comes out of the screen, crosses the ceiling, passes behind you. And the room, all of it, answers.
 
-When the dust settles there are only words on the wall: software-defined home theatre. No box did this. A file, a laptop, some open software, seven speakers and a sub.
+When the dust settles there are only words on the wall: Wavefront, a software defined home theatre. Immerse your senses. No box did this. A file, a laptop, some open software, seven speakers and a sub.

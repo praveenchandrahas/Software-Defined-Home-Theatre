@@ -130,7 +130,7 @@ def shadow_clip(u):
             continue
         x = x0 + k * (size + gap)
         buf[430:430 + size, x:x + size] = n * on
-        put_text(buf, "%g nits" % n, 26, x + size / 2, 430 + size + 44, 12 * on)
+        put_text(buf, "%g %s" % (n, "nit" if n == 1 else "nits"), 26, x + size / 2, 430 + size + 44, 12 * on)
     put_text(buf, "the background is 0 nits: true black", 24, W / 2, 372, 8 * a * sm(3.4, 3.9, u), (0.85, 0.9, 1.0))
     return buf
 
@@ -264,9 +264,9 @@ def draw_labels(buf, t, bar, items=S.LABELS):
 def _title_points():
     im = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(im)
-    for text, size, y, weight in [("SOFTWARE-DEFINED", 118, 400, "Thin"), ("HOME THEATRE", 118, 540, "Thin")]:
+    for text, size, y, weight in [("WAVEFRONT", 150, 470, "ExtraLight")]:        # the rig's name, as in film II
         f = ImageFont.truetype(FONT % weight, size)
-        sp = size * 0.12
+        sp = size * 0.42
         w = sum(f.getlength(c) + sp for c in text) - sp
         x = (W - w) / 2
         for c in text:
@@ -560,11 +560,18 @@ def draw_title(buf, t):
     splat(buf, pos[:, 0], pos[:, 1], col * (fade * (30 - 18 * solid) * (0.4 + 0.6 * k))[:, None])
     if solid > 0:
         buf += (TITLE_MASK[..., None] * np.array([0.88, 0.93, 1.0]) * 95 * solid).astype(np.float32)
+    ln = sm(53.4, 54.4, t) * (1 - sm(56.9, 57.6, t))
+    if ln > 0:                                       # a line of light under the name: warm at the centre, blue at the ends
+        half = int(560 * sm(53.4, 54.4, t))
+        x = np.arange(-half, half, dtype=np.float32) / 560
+        col = np.stack([1 - 0.75 * np.abs(x), 0.85 - 0.55 * np.abs(x), 0.6 + 0.4 * np.abs(x)], -1) * (1 - np.abs(x) ** 3)[:, None]
+        buf[560:562, W // 2 - half:W // 2 + half] += col[None] * 90 * ln
     sub = sm(54.2, 55.2, t) * (1 - sm(56.9, 57.6, t))
     if sub > 0:
-        put_text(buf, "decoded and rendered in software", 34, W / 2, 668, 80 * sub, (0.75, 0.82, 0.95))
-        put_text(buf, "5.1.2", 40, W / 2, 748, 130 * sub, (1.0, 0.6, 0.22), "Medium", 0.25)
-        buf[708, W // 2 - 220:W // 2 + 220] += np.array([0.5, 0.7, 1.0], np.float32) * 25 * sub
+        put_text(buf, "A SOFTWARE DEFINED HOME THEATRE", 30, W / 2, 616, 75 * sub, (0.82, 0.88, 1.0), "Light", 0.32)
+    tag = sm(55.0, 56.0, t) * (1 - sm(56.9, 57.6, t))
+    if tag > 0:
+        put_text(buf, "Immerse your senses", 40, W / 2, 700, 85 * tag, (1.0, 0.78, 0.55), "ExtraLightItalic", 0.06)
     last = sm(58.0, 58.6, t) * (1 - sm(59.0, 59.8, t))
     if last > 0:
         orb(buf, W / 2, H / 2, 6, (0.75, 0.86, 1.0), 120 * last)

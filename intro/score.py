@@ -137,8 +137,8 @@ CAPTIONS = [
     (28.6, 31.3, "Colour has its places too.", "Colour has its places too.", -25.0),
     (31.6, 34.8, "Inside this triangle: Rec.709.", "Inside this triangle: Rec seven oh nine.", -25.0),
     (35.8, 39.2, "And light is mapped to fit this screen.", "And light is mapped to fit this screen.", -25.0),
-    (40.25, 42.15, "Leave the remote where it is.", "Leave the remote where it is.", -30.0),
-    (54.2, 57.0, None, "Software defined home theatre.", -24.0),
+    (40.25, 42.15, "From silence to thunder.", "From silence, to thunder.", -30.0),
+    (54.2, 57.0, None, "Wavefront. Immerse your senses.", -24.0),
 ]
 
 # What each stretch is showing: (in, out, heading, description)
