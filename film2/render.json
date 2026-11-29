@@ -1,6 +1,6 @@
 {
   "milestone": "M1.4",
-  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.4 is the one-shot rough draft: new scenes at low resolution and few samples, to judge the flow. Rise and sky render in Cycles (as tested).",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.4 is the one-shot rough draft (new scenes at 640x360, 8 samples, rendered in run 46228143956); this run only assembles.",
   "res": "640x360",
   "samples": {
     "eevee": 16,
@@ -13,13 +13,8 @@
   "codec": "DWAA",
   "reuse_run": [
     "46167004768",
-    "46208439168"
+    "46208439168",
+    "46228143956"
   ],
-  "render": [
-    "echo",
-    "rise",
-    "sky",
-    "sea",
-    "space"
-  ]
+  "render": []
 }

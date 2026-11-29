@@ -102,8 +102,10 @@ def frame_of(t):
 
 
 def scene_frame(name, t):
-    """Frame number inside a scene's render (1-based) for film time t."""
-    return int(round((t - SCENES[name][0]) * FPS)) + 1
+    """Frame number inside a scene's render (1-based) for film time t, never past the scene's last frame
+    (a scene whose length is not a whole number of frames, e.g. 11.6 s, would otherwise ask for one too many)."""
+    a, b, _ = SCENES[name]
+    return min(int(round((t - a) * FPS)) + 1, int(round((b - a) * FPS)))
 
 
 def polar(az_deg, el_deg, r=1.0):
