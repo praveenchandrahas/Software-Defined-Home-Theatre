@@ -140,6 +140,7 @@ def main():
         if bar > 0:
             img[:bar] = 0
             img[H - bar:] = 0
+        img = np.minimum(img, 10000.0)                  # what HDR10 can carry; a rendered sun disc can be 300,000
         y = img @ np.array([0.2126, 0.7152, 0.0722], np.float32)
         lum_full.append(float(y.mean()))
         lum_q.append([float(q.mean()) for q in (y[:H // 2, :W // 2], y[:H // 2, W // 2:], y[H // 2:, :W // 2], y[H // 2:, W // 2:])])
