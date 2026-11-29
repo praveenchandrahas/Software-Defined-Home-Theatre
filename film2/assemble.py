@@ -12,8 +12,8 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import timeline as T                      # noqa: E402
 import exr_preview, hdr                   # noqa: E402
 
-CHAPTERS = [(0.0, "Black"), (8.0, "The room"), (18.0, "Rain"), (30.0, "Storm"), (42.0, "One drop"), (50.0, "The gorge"),
-            (65.0, "Valleys"), (79.0, "Orbit"), (86.2, "Silence"), (88.5, "Home"), (102.0, "Title")]
+CHAPTERS = [(0.0, "Black"), (8.0, "The room"), (19.0, "Rising"), (30.0, "Storm"), (40.8, "The fall"), (46.6, "The gorge"),
+            (61.6, "The sea"), (79.6, "Edge of space"), (87.0, "Silence"), (88.5, "Home"), (102.0, "Title")]
 STOCK_GAIN = 0.55          # stock is SDR: its white lands at 55 nits, below the rendered highlights
 SDR_PEAK = 100.0
 
@@ -96,7 +96,7 @@ def main():
             sys.exit("missing stock clip %s" % p)
     meta = os.path.join(os.path.dirname(os.path.abspath(a.out)) or ".", "chapters.txt")
     with open(meta, "w") as f:
-        f.write(";FFMETADATA1\ntitle=SDHT film II: One Drop (animatic)\n")
+        f.write(";FFMETADATA1\ntitle=SDHT film II: One Drop (one-shot draft)\n")
         for i, (t0, title) in enumerate(CHAPTERS):
             t1 = CHAPTERS[i + 1][0] if i + 1 < len(CHAPTERS) else T.DUR
             f.write("[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n" % (t0 * 1000, t1 * 1000, title))
@@ -109,18 +109,27 @@ def main():
     for n in range(nframes):
         t = n / T.FPS
         img = np.zeros((H, W, 3), np.float32)
-        for name, (s0, s1, _) in T.SCENES.items():
-            if s0 <= t < s1:
-                f = T.scene_frame(name, t)
-                p = files.get((name, f))
-                if p is None:
-                    missing.append((name, f))
-                    if not a.allow_missing:
-                        sys.exit("missing frame %s %d" % (name, f))
-                else:
-                    x = exr_preview.read(p)[..., :3] * 100.0
-                    img = cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC) if x.shape[1] != W else x
-                    img = np.maximum(img, 0)
+        live = [(name, s0, s1) for name, (s0, s1, _) in T.SCENES.items() if s0 <= t < s1]
+        layers = []
+        for name, s0, s1 in live:
+            f = T.scene_frame(name, t)
+            p = files.get((name, f))
+            if p is None:
+                missing.append((name, f))
+                if not a.allow_missing:
+                    sys.exit("missing frame %s %d" % (name, f))
+            else:
+                x = exr_preview.read(p)[..., :3] * 100.0
+                x = cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC) if x.shape[1] != W else x
+                layers.append((s0, s1, np.maximum(x, 0)))
+        if len(layers) == 1:
+            img = layers[0][2]
+        elif len(layers) == 2:
+            # a hidden join: the two scenes overlap while the frame is filled (dark, cloud, spray, haze); crossfade
+            (a0, a1, A), (b0, b1, B) = sorted(layers, key=lambda l: l[0])
+            w = min(1.0, max(0.0, (t - b0) / max(a1 - b0, 1e-6)))
+            w = w * w * (3 - 2 * w)
+            img = A * (1 - w) + B * w
         for name, sid, s0, s1, _, *grade in T.STOCK:
             if s0 <= t < s1 and name in stock:
                 k = min(int(round((t - s0) * T.FPS)), len(stock[name][1]) - 1)

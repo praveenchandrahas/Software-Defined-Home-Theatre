@@ -31,7 +31,7 @@ def top_at(y):
 
 def opening(y):
     """At the end the walls part into daylight: extra half-width in metres."""
-    y0 = T.GORGE_SPEED * (64.0 - T.CANYON_ENTRY)                 # the last second
+    y0 = T.GORGE_SPEED * (T.GORGE_EXIT[1] - 1.0 - T.CANYON_ENTRY)   # the last second
     return 0.0 if y < y0 else 0.02 * (y - y0) ** 2
 
 
@@ -49,7 +49,7 @@ def jut(side, y, z):
 
 def cam_pos(t):
     y = T.GORGE_SPEED * (t - T.CANYON_ENTRY)
-    return Vector((centre_x(y), y, 1.9 + 0.25 * math.sin(t * 1.3)))
+    return Vector((centre_x(y), y, 1.9 + 0.25 * math.sin((t - T.CANYON_ENTRY + 50.0) * 1.3)))   # same bob as M1.2
 
 
 def rock_material():

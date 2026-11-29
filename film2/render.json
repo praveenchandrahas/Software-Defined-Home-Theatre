@@ -1,20 +1,25 @@
 {
-  "milestone": "M1.3",
-  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win).",
-  "res": "960x540",
+  "milestone": "M1.4",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.4 is the one-shot rough draft: new scenes at low resolution and few samples, to judge the flow.",
+  "res": "640x360",
   "samples": {
     "eevee": 16,
-    "cycles": 16
+    "cycles": 8
   },
   "chunk": {
     "eevee": 96,
-    "cycles": 30
+    "cycles": 24
   },
   "codec": "DWAA",
   "reuse_run": [
-    "46145134018",
     "46167004768",
     "46208439168"
   ],
-  "render": []
+  "render": [
+    "echo",
+    "rise",
+    "sky",
+    "sea",
+    "space"
+  ]
 }

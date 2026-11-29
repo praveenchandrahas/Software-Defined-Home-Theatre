@@ -2,6 +2,7 @@
 
 Blender coordinates are the seat's: x right, y forward, z up, metres."""
 import bpy
+from mathutils import Vector
 import common as C
 from common import T
 
@@ -91,19 +92,35 @@ def build(sc):
     sx, sy, sz = T.ROOM["seat"]
     cam = C.camera(sc, (sx, sy - 0.35, sz + 0.05), (0.0, y1, 1.25), lens=16)
     n = C.scene_frames("echo")
+    t0, t1 = (T.scene_frame("echo", x) for x in T.TILT)
     C.key(cam, 1, location=(sx, sy - 0.35, sz + 0.05))
-    C.key(cam, n, location=(sx + 0.06, sy + 0.15, sz + 0.1))
+    C.key(cam, t0, location=(sx + 0.05, sy + 0.12, sz + 0.09))
+    C.key(cam, t1, location=(sx + 0.05, sy + 0.9, z1 + 0.35))          # up through the ceiling grid, into the dark
+    C.key(cam, n, location=(sx + 0.05, sy + 0.95, z1 + 0.6))
     C.linear_all(cam)
-    # the glint: one drop of light falls from high on the left as the room goes quiet, and the journey begins
+    # the drop: a point of light on the screen lifts off and rises to the ceiling; the camera tilts up after it
     gm, ge = C.emissive("glint", (0.75, 0.88, 1.0), 0)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.012, segments=16, ring_count=8)
-    g = bpy.context.object; g.data.materials.append(gm); g.scale = (1, 1, 1.4)
+    g = bpy.context.object; g.data.materials.append(gm); g.scale = (1, 1, 1.3)
     a, b = (T.scene_frame("echo", x) for x in T.GLINT)
-    top = (sx - 0.55, y1 - 0.4, 2.45)
-    for f in range(a - 1, b + 1):
+    start = Vector((0.0, y1 - 0.03, 1.25))
+    top = Vector((0.0, sy + 1.25, z1 + 3.5))
+    for f in range(a - 1, n + 1):
         x = max(0.0, (f - a) / (b - a))
-        g.location = (top[0] + 0.1 * x, top[1], top[2] - (top[2] - 0.35) * x * x)
+        p = start.lerp(top, min(1.0, x * x * (3 - 2 * x))) if x <= 1 else top + Vector((0, 0, 1.2 * (x - 1)))
+        g.location = p
         g.keyframe_insert("location", frame=f)
-    for f, s in [(a - 1, 0), (a, 25), (b - 1, 25), (b, 60), (b + 2, 0)]:
+    for f, s in [(a - 6, 0), (a, 60), (a + 4, 25), (n, 25)]:
         ge.inputs["Strength"].default_value = s
         ge.inputs["Strength"].keyframe_insert("default_value", frame=f)
+    # the camera tilts from the screen to straight up, keeping the drop near the centre of the frame
+    look = C.link(bpy.data.objects.new("look", None), sc)
+    for f in range(1, n + 1, 2):
+        sc.frame_set(f)
+        k = min(1.0, max(0.0, (f - t0) / (t1 - t0)))
+        k = k * k * (3 - 2 * k)
+        fwd = Vector((0.0, y1, 1.25))
+        look.location = fwd.lerp(g.matrix_world.translation, k) if k < 1 else g.matrix_world.translation
+        look.keyframe_insert("location", frame=f)
+    tr = cam.constraints.new("TRACK_TO"); tr.target = look; tr.track_axis = "TRACK_NEGATIVE_Z"; tr.up_axis = "UP_Y"
+    C.linear_all(look)

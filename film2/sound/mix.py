@@ -67,14 +67,14 @@ def s_echo():
             e = filt(x, "low", 3500, 2) * 0.32
             place(b, e, tp + delay, lambda t, rel=rel: rel, 1.0, dist_gain=False)
     room(b, send, 2.6, 0.22)
-    # the glint falls from high on the left: a falling shimmer, then the plink as it lands and the journey begins
+    # the drop lifts off the screen with its plink and rises over our heads: a rising shimmer that climbs into the heights
     g0, g1 = T.GLINT
-    d = g1 - g0
+    d = g1 - g0 + 1.0
     t = tt(d)
-    shimmer = np.sin(2 * np.pi * np.cumsum(5200 - 2400 * (t / d) ** 2) / FS) * env(len(t), 0.05, 0.05) * 0.25
-    place(b, shimmer, g0, lambda t_: T.polar(-30, 45 - 40 * ((t_ - g0) / d) ** 2, 2.4), 0.5, dist_gain=False)
+    shimmer = np.sin(2 * np.pi * np.cumsum(2800 + 2400 * (t / d) ** 2) / FS) * env(len(t), 0.15, 0.6) * 0.25
+    place(b, shimmer, g0, lambda t_: T.polar(0, 5 + 80 * min(1.0, (t_ - g0) / (g1 - g0)) ** 1.5, 2.4), 0.5, dist_gain=False)
     m = motif()
-    place(b, m, T.PLINKS[0], lambda _t: T.polar(-25, 5, 2.4), 0.45, dist_gain=False)
+    place(b, m, T.PLINKS[0], lambda _t: T.polar(0, 5, 2.4), 0.45, dist_gain=False)
     send = np.zeros(N); i0 = int(T.PLINKS[0] * FS); send[i0:i0 + len(m)] += m
     room(b, send, 4.0, 0.2, predelay=40, damp=4000)
     return b
@@ -248,7 +248,7 @@ def s_storm():
     for k, (t0, az, el) in enumerate(T.STRIKES):
         thunder(b, t0, az, el, k)
     # wind under it all: a bed, well under the thunder (it was 9 dB over the loudest clap and buried the strikes)
-    d = T.CUT_TO_BLACK - 29.0
+    d = T.DROP_HIT - 29.0
     for nm in ["FL", "FR", "SL", "SR", "TFL", "TFR"]:
         x = filt(pink(d), "bandpass", [120, 900], 2) * filt(np.abs(noise(d)), "low", 0.4, 1) * 3
         direct(b, x * env(len(x), 3.0, 0.01), 29.0, [nm], 0.015)
@@ -259,6 +259,10 @@ def s_storm():
 def s_drop():
     b = bus()
     h = T.DROP_HIT
+    f0 = T.DROP_FALL[0]
+    d = h - f0
+    rush = filt(pink(d), "bandpass", [250, 5000], 2) * np.linspace(0.2, 1.0, int(d * FS)) ** 2 * env(int(d * FS), 0.4, 0.05)
+    place(b, rush, f0, lambda t_: T.polar(0, 75 - 70 * min(1.0, (t_ - f0) / d), 2.4), 0.5, spread=60, dist_gain=False)
     plink = motif()
     direct(b, plink, h, ["C"], 0.5)
     body = thump(90, 50, 2.4, 6, 1.4)
@@ -478,10 +482,10 @@ def protect(x):
 
 
 # (function, window to measure, target short-term LUFS, LFE peak dBFS or None)
-PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None), (s_water, (18.0, 24.0), -28.0, None),
+PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None),
         (s_rain, (23.0, 36.0), -25.0, None),
-        (s_storm, (30.0, 42.0), -16.0, -8.0), (s_drop, (45.5, 50.0), -27.0, -10.0), (s_gorge, (50.0, 65.0), -19.0, -8.0),
-        (s_valleys, (65.0, 79.0), -26.0, None), (s_orbit, (79.0, 86.2), -30.0, None), (s_landing, (89.9, 102.0), -12.0, -6.0),
+        (s_storm, (30.0, 42.0), -16.0, -8.0), (s_drop, (44.0, 48.0), -24.0, -10.0), (s_gorge, (46.6, 61.6), -19.0, -8.0),
+        (s_valleys, (61.6, 79.2), -26.0, None), (s_orbit, (79.6, 87.0), -30.0, None), (s_landing, (89.9, 102.0), -12.0, -6.0),
         (s_title, (102.0, 110.0), -25.0, -20.0),
         (s_ticks, None, None, None)]
 
@@ -503,7 +507,7 @@ def build():
     mix[:, LFE] = filt(mix[:, LFE], "high", SUB_FLOOR_HZ, 4)
     mix[:, LFE] *= 10 ** (-6 / 20) / np.max(np.abs(mix[:, LFE]))      # the filters took some level: back to -6 dBFS peak
     # digital zero where the film says so
-    for a, c in [(0.0, T.TICK_L - 0.01), (T.CUT_TO_BLACK, T.DROP_FALL[0]), T.SILENCE, (T.LIGHT_OUT, T.TICK_R - 0.01),
+    for a, c in [(0.0, T.TICK_L - 0.01), T.SILENCE, (T.LIGHT_OUT, T.TICK_R - 0.01),
                  (T.TICK_R + 0.2, T.DUR)]:
         mix[int(a * FS):int(c * FS)] = 0
     tp = true_peak_db(mix)
@@ -517,8 +521,8 @@ if __name__ == "__main__":
     mix, report = build()
     for r in report:
         print("%-9s target %6s LUFS  gain %+6.1f dB" % (r[0], "fixed" if r[1] is None else "%.1f" % r[1], r[2]))
-    for name, (a, c) in [("open", (2.5, 8.5)), ("echo", (8, 18)), ("water", (18, 24)), ("rain", (23, 30)), ("storm", (30, 42)), ("drop", (45.5, 50)),
-                         ("gorge", (50, 65)), ("valleys", (65, 79)), ("orbit", (79, 86.2)), ("rings", (90.5, 93.9)),
+    for name, (a, c) in [("open", (2.5, 8.5)), ("echo", (8, 18)), ("rise", (19, 30)), ("storm", (30, 41)), ("fall", (41, 47)),
+                         ("gorge", (46.6, 61.6)), ("sea", (61.6, 79.2)), ("space", (79.6, 87)), ("rings", (90.5, 93.9)),
                          ("burst", (94, 102)), ("title", (102, 110))]:
         print("%-7s short-term max %6.1f LUFS" % (name, short_term_max(mix, a, c)))
     print("true peak %.2f dBTP, LFE peak %.1f dBFS" % (true_peak_db(mix), 20 * np.log10(np.max(np.abs(mix[:, LFE])) + 1e-12)))

@@ -75,6 +75,10 @@ jobs:
       - name: Find where drops hit the water (the clip in use, and the other candidate for comparison)
         run: |
           mkdir -p stock-events
+          if ! python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; sys.exit(0 if any(x[0]=='water' for x in T.STOCK) else 1)"; then
+            echo "no water clip in the timeline: nothing to analyse" | tee stock-events/none.txt
+            exit 0
+          fi
           python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; s=[x for x in T.STOCK if x[0]=='water'][0]; print(s[1], s[3]-s[2], s[2]); [print(*c) for c in T.WATER_CANDIDATES]" > water.txt
           read -r sid dur start < <(head -1 water.txt)
           while read -r cid t_in mode <&3; do
@@ -151,7 +155,7 @@ jobs:
         run: |
           ids=$(python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; print(' '.join(str(s[1]) for s in T.STOCK))")
           # shellcheck disable=SC2086
-          python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only $ids
+          if [ -n "$ids" ]; then python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only $ids; else echo "no stock clips in this cut"; mkdir -p stock; fi
       - name: Assemble
         run: |
           mkdir -p film
