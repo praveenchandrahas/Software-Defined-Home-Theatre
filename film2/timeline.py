@@ -27,8 +27,8 @@ FILE_ORDER = ["FL", "FR", "C", "LFE", "TFL", "TFR", "SL", "SR"]       # 7.1 orde
 # Rendered scenes: (start, end, engine for the animatic). Neighbours overlap where the frame is filled (hidden joins).
 SCENES = {
     "echo": (8.0, 19.6, "eevee"),       # the room; the drop lifts off the screen; the camera tilts up into the ceiling dark
-    "rise": (19.2, 30.4, "eevee"),      # up through the night rain into the cloud base           (join in the dark)
-    "sky": (29.8, 47.0, "eevee"),       # inside the storm; the drop forms and falls; we fall with it into the river (join in cloud)
+    "rise": (19.2, 30.4, "cycles"),     # up through the night rain into the cloud base           (join in the dark)
+    "sky": (29.8, 47.0, "cycles"),      # inside the storm; the drop forms and falls; we fall with it into the river (join in cloud)
     "gorge": (46.6, 61.6, "cycles"),    # surfacing downstream, through the canyon                (join in the spray)
     "sea": (61.2, 79.6, "cycles"),      # out of the gorge's haze onto the sea at sunset; up into the cloud layer (join in haze)
     "space": (79.2, 87.0, "cycles"),    # above the clouds to the edge of space; sunrise; the dive  (join in cloud)
