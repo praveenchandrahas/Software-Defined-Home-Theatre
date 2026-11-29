@@ -1,0 +1,170 @@
+name: film2
+# Renders film II on GitHub's runners: the scenes are split into chunks of frames (plan.py), rendered in parallel,
+# then assembled with the stock clips and the mix into HDR10 and SDR files. Results are short-lived artifacts (no release).
+# Runs only when film2/render.json changes, so ordinary commits do not start an hour or more of rendering.
+on:
+  push:
+    paths: ["film2/render.json"]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: read            # to reuse the frames of an earlier run (render.json: "reuse_run")
+concurrency:
+  group: film2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+      jobs: ${{ steps.p.outputs.jobs }}
+      reuse: ${{ steps.p.outputs.reuse }}
+      rendered: ${{ steps.p.outputs.rendered }}
+      name: ${{ steps.p.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          m=$(python3 film2/plan.py film2/render.json)
+          {
+            echo "matrix=$m"
+            echo "jobs=$(echo "$m" | jq '.include | length')"
+            echo "reuse=$(jq -r '(.reuse_run // []) | if type == "array" then join(" ") else . end' film2/render.json)"
+            echo "rendered=$(jq -r '(.render // []) | join(" ")' film2/render.json)"
+            echo "name=sdht-film2-$(jq -r '.milestone' film2/render.json | tr 'A-Z.' 'a-z-')"
+          } >> "$GITHUB_OUTPUT"
+  render:
+    needs: plan
+    if: needs.plan.outputs.jobs != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      SCENE: ${{ matrix.scene }}
+      ENGINE: ${{ matrix.engine }}
+      FRAMES: ${{ matrix.frames }}
+      RES: ${{ matrix.res }}
+      SAMPLES: ${{ matrix.samples }}
+      CODEC: ${{ matrix.codec }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: System libraries for Blender (software OpenGL for Eevee)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends fonts-inter libegl1 libgl1 libglx-mesa0 libgl1-mesa-dri \
+            libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6
+      - run: pip install -q bpy==5.3.0 OpenEXR numpy
+      - name: Render
+        run: |
+          mkdir -p out
+          python3 film2/blender/render.py "$SCENE" --engine "$ENGINE" --frames "$FRAMES" --res "$RES" \
+            --samples "$SAMPLES" --codec "$CODEC" --out out | grep '"seconds"' | tee "out/timing-$SCENE-${FRAMES%%:*}.jsonl"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.id }}
+          path: out/
+          retention-days: 5
+  stock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy opencv-python-headless
+      - name: Find where drops hit the water (the clip in use, and the other candidate for comparison)
+        run: |
+          mkdir -p stock-events
+          if ! python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; sys.exit(0 if any(x[0]=='water' for x in T.STOCK) else 1)"; then
+            echo "no water clip in the timeline: nothing to analyse" | tee stock-events/none.txt
+            exit 0
+          fi
+          python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; s=[x for x in T.STOCK if x[0]=='water'][0]; print(s[1], s[3]-s[2], s[2]); [print(*c) for c in T.WATER_CANDIDATES]" > water.txt
+          read -r sid dur start < <(head -1 water.txt)
+          while read -r cid t_in mode <&3; do
+            echo "== clip $cid from $t_in s, mode $mode"
+            python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only "$cid"
+            python3 film2/tools/stock_events.py "stock/$cid.mp4" --in "$t_in" --dur "$dur" --film-start "$start" --mode "$mode" \
+              --out "stock-events/water-$cid.json" --sheet "stock-events/water-$cid.png"
+          done 3< <(tail -n +2 water.txt)
+          cp "stock-events/water-$sid.json" stock-events/water.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stock-events
+          path: stock-events/
+          retention-days: 5
+  audio:
+    needs: stock
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/download-artifact@v4
+        with:
+          name: stock-events
+          path: film2/stock-events
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy scipy dawdreamer
+      - name: Fetch the thunder recordings (CC0, Freesound)
+        run: python3 film2/tools/fetch_thunder.py
+      - run: python3 film2/sound/mix.py mix.wav | tee mix-report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mix
+          path: |
+            mix.wav
+            mix-report.txt
+          retention-days: 5
+  assemble:
+    needs: [plan, render, audio]
+    if: always() && needs.audio.result == 'success' && (needs.render.result == 'success' || needs.render.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy opencv-python-headless OpenEXR Pillow
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.jobs != '0'
+        with:
+          pattern: frames-*
+          path: frames/new
+          merge-multiple: true
+      - name: Frames from earlier runs (later runs win), then drop the scenes rendered this time
+        if: needs.plan.outputs.reuse != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE: ${{ needs.plan.outputs.reuse }}
+          RENDERED: ${{ needs.plan.outputs.rendered }}
+        run: |
+          mkdir -p frames/old
+          for id in $REUSE; do
+            echo "downloading frames from run $id"
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'frames-*' -D "dl-$id"
+            find "dl-$id" -name '*.exr' -exec cp -f {} frames/old/ \;
+          done
+          for s in $RENDERED; do rm -f frames/old/"${s}"_*.exr; done
+          echo "reused: $(find frames/old -name '*.exr' -printf '%f\n' | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"
+          echo "new:    $( (find frames/new -name '*.exr' -printf '%f\n' 2>/dev/null || true) | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"
+      - uses: actions/download-artifact@v4
+        with:
+          name: mix
+          path: .
+      - name: Fetch the stock clips the timeline uses
+        run: |
+          ids=$(python3 -c "import sys; sys.path.insert(0, 'film2'); import timeline as T; print(' '.join(str(s[1]) for s in T.STOCK))")
+          # shellcheck disable=SC2086
+          if [ -n "$ids" ]; then python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only $ids; else echo "no stock clips in this cut"; mkdir -p stock; fi
+      - name: Assemble
+        run: |
+          mkdir -p film
+          python3 film2/assemble.py --frames frames --stock stock --audio mix.wav --out "film/${{ needs.plan.outputs.name }}"
+          cat frames/*/timing-*.jsonl > film/render-timing.jsonl 2>/dev/null || true
+          cp mix-report.txt film/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film2-cut
+          path: film/
+          retention-days: 7

@@ -1,0 +1,56 @@
+name: film2 orbit and thunder scout
+# Looks for real material to replace two weak parts of the draft:
+#  - the orbit sunrise: NASA space-station footage (public domain) from archive.org and NASA SVS,
+#    as contact sheets with time stamps, so a sunrise over the Earth's edge can be found by looking;
+#  - the thunder: CC0 field recordings on Freesound, measured, with spectrograms.
+on:
+  workflow_dispatch: {}      # run by hand (gh workflow run): scouting tools, not part of the film build
+permissions:
+  contents: read
+concurrency:
+  group: film2-orbit-scout
+  cancel-in-progress: true
+jobs:
+  orbit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy opencv-python-headless
+      - name: Fetch NASA clips and make contact sheets
+        run: |
+          mkdir -p nasa out
+          base=https://archive.org/download/NASA-Ultra-High-Definition
+          fetch() {  # name url
+            echo "== fetching $1"; curl -fL --retry 3 -sS -o "nasa/$1" "$2" && ls -la "nasa/$1" || echo "!! could not fetch $1"
+          }
+          fetch earth-extended.mp4 "$base/The-Earth-4K-Extended-Edition_MP4.ia.mp4"
+          fetch reel1.mp4 "$base/Ultra-High-Definition-Video-from-the-International-Space-Station_Reel-1.mp4"
+          fetch promo.mp4 "$base/4K%20YouTube%20Promo.mp4"
+          fetch fisheye.mp4 "$base/Space-Station-Fisheye-Fly-Through-4K_Ultra-HD.mp4"
+          fetch svs-red-1080.mp4 "https://svs.gsfc.nasa.gov/vis/a030000/a030600/a030623/iss_red_camera_2015_1080p.mp4"
+          for f in nasa/*.mp4; do
+            ffprobe -v error -show_entries stream=codec_name,width,height,r_frame_rate:format=duration -of compact "$f" | tee -a out/probe.txt
+            python3 film2/tools/sheet.py "$f" --out out --every 3
+          done
+          curl -fsSL "$base/NASA-Ultra-High-Definition_files.xml" -o out/files.xml || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbit-scout
+          path: out/
+          retention-days: 5
+  thunder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy
+      - name: Fetch and measure thunder candidates
+        run: |
+          python3 film2/tools/thunder_scout.py 253953 336314 243778 347853 505113 397952 243614 446753 321654 37207 22692 \
+            221317 844420 812505 87963 434359 --out thunder
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thunder-scout
+          path: thunder/
+          retention-days: 5

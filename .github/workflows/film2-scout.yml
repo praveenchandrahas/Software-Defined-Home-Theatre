@@ -1,0 +1,34 @@
+name: film2 stock scout
+# Downloads the candidate stock clips for the valleys and the storm and makes contact sheets with
+# light, colour, movement and flash numbers, so a clip can be chosen by looking rather than guessing.
+on:
+  workflow_dispatch: {}      # run by hand (gh workflow run): scouting tools, not part of the film build
+permissions:
+  contents: read
+concurrency:
+  group: film2-scout
+  cancel-in-progress: true
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy opencv-python-headless
+      - name: Fetch and scout each kind of clip
+        run: |
+          for use in valleys lightning; do
+            ids=$(python3 -c "import json; print(' '.join(str(c['id']) for c in json.load(open('film2/stock.json'))['clips'] if c['use']=='$use'))")
+            echo "== $use: $ids"
+            read -ra idl <<< "$ids"
+            python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only "${idl[@]}" || echo "some downloads failed (see above)"
+            clips=()
+            for i in "${idl[@]}"; do [ -f "stock/$i.mp4" ] && clips+=("stock/$i.mp4"); done
+            python3 film2/tools/scout.py "${clips[@]}" --out scout --use "$use"
+          done
+          cp stock/report.json scout/fetch-report.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stock-scout
+          path: scout/
+          retention-days: 5

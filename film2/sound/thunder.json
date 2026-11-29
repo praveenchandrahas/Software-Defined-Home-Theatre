@@ -1,0 +1,41 @@
+{
+  "note": "Real thunder for the storm: CC0 field recordings from Freesound (no credit required). One per strike, in the order of T.STRIKES. The film uses the high-quality previews for drafts; the final mix should use the original files. 'gain' is relative to the loudest strike (the one overhead).",
+  "dir": "film2/sound/thunder",
+  "strikes": [
+    {
+      "id": "397952",
+      "title": "Thunder Clap And Rumble #1",
+      "author": "Kinoton",
+      "licence": "CC0",
+      "gain": 0.6
+    },
+    {
+      "id": "347853",
+      "title": "thunder crack.wav",
+      "author": "cognito perceptu",
+      "licence": "CC0",
+      "gain": 0.65
+    },
+    {
+      "id": "253953",
+      "title": "Thunder 1",
+      "author": "Yoyodaman234",
+      "licence": "CC0",
+      "gain": 0.55
+    },
+    {
+      "id": "446753",
+      "title": "Heavy Thunder Strike - no Rain - QUADRO.wav",
+      "author": "BlueDelta",
+      "licence": "CC0",
+      "gain": 1.0
+    },
+    {
+      "id": "243778",
+      "title": "peal of thunder close",
+      "author": "bastipictures",
+      "licence": "CC0",
+      "gain": 0.7
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+ "note": "Candidate stock clips (Pexels License). Only this list is in the repository; the clips are downloaded at build time. sha256 is filled in after the first download.",
+ "clips": [
+  {
+   "id": 16478161,
+   "use": "water",
+   "page": "https://www.pexels.com/video/water-droplets-are-falling-from-the-sky-and-into-the-water-16478161/",
+   "by": "Film Composite"
+  },
+  {
+   "id": 16392053,
+   "use": "water",
+   "page": "https://www.pexels.com/video/a-close-up-of-a-water-drop-in-a-bowl-16392053/",
+   "by": "Film Composite"
+  },
+  {
+   "id": 9667531,
+   "use": "water",
+   "page": "https://www.pexels.com/video/close-up-shot-of-water-droplets-falling-onto-a-calm-water-9667531/",
+   "by": "cottonbro studio"
+  },
+  {
+   "id": 9711025,
+   "use": "lightning",
+   "page": "https://www.pexels.com/video/lightning-strikes-at-night-9711025/",
+   "by": "Jose Gabriel Ortega Castro"
+  },
+  {
+   "id": 31701090,
+   "use": "lightning",
+   "page": "https://www.pexels.com/video/dramatic-lightning-storm-at-night-31701090/",
+   "by": "Mir Burhan"
+  },
+  {
+   "id": 3052162,
+   "use": "lightning",
+   "page": "https://www.pexels.com/video/rain-and-lightning-from-the-dark-sky-at-night-3052162/",
+   "by": "Ricky Esquivel"
+  },
+  {
+   "id": 10976054,
+   "use": "valleys",
+   "page": "https://www.pexels.com/video/10976054/",
+   "by": "",
+   "what": "Alps aerial"
+  },
+  {
+   "id": 28701877,
+   "use": "valleys",
+   "page": "https://www.pexels.com/video/28701877/",
+   "by": "",
+   "what": "misty green mountains"
+  },
+  {
+   "id": 15687651,
+   "use": "valleys",
+   "page": "https://www.pexels.com/video/15687651/",
+   "by": "",
+   "what": "green coast"
+  },
+  {
+   "id": 14044649,
+   "use": "valleys",
+   "page": "https://www.pexels.com/video/14044649/",
+   "by": "",
+   "what": "green field and trees"
+  },
+  {
+   "id": 15204084,
+   "use": "valleys",
+   "page": "https://www.pexels.com/video/15204084/",
+   "by": "",
+   "what": "green countryside"
+  },
+  {
+   "id": 20487752,
+   "use": "valleys",
+   "page": "https://www.pexels.com/video/20487752/",
+   "by": "",
+   "what": "river winding through a valley"
+  },
+  {
+   "id": 30623,
+   "use": "orbit",
+   "url": "https://archive.org/download/NASA-Ultra-High-Definition/Ultra-High-Definition-Video-from-the-International-Space-Station_Reel-1.mp4",
+   "page": "https://archive.org/details/NASA-Ultra-High-Definition",
+   "by": "NASA (public domain; no endorsement implied)",
+   "what": "ISS 4K reel 1: sunrise over the Earth's limb at 0:08-0:15 (the sun breaks at 0:11)"
+  }
+ ]
+}
