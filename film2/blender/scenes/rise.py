@@ -44,6 +44,7 @@ def build(sc):
         g.keyframe_insert("location", frame=f)
     C.linear_all(g)
     cam = C.camera(sc, (0, 0, 0), (0, 0.3, 10), lens=16)
+    cam.data.clip_start = 0.1; cam.data.clip_end = 1.0e6
     lens = cam.data
     for f, L in [(1, 16.0), (int(6 * T.FPS), 24.0)]:
         lens.lens = L; lens.keyframe_insert("lens", frame=f)

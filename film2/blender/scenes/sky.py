@@ -40,20 +40,18 @@ def build(sc):
     P.slab(sc, "cloud", BASE, BASE + 900, 6000, P.cloud_material(density=0.05))
     P.underside(sc, BASE - 5, 8000, 2.0e8)
     # ground and river, dim grey daylight under the storm; the river picks up the cloud's light
-    bpy.ops.mesh.primitive_plane_add(size=8000, location=(0, 0, -0.2))
-    ground = bpy.context.object
-    ground.data.materials.append(C.material("land", (0.035, 0.045, 0.03), roughness=0.9))
+    P.valley_terrain(sc, river_x)
     verts, faces = [], []
     ys = [y for y in range(-2500, 2501, 20)]
     for i, y in enumerate(ys):
         x = river_x(y)
-        verts += [(x - 18, y, 0.0), (x + 18, y, 0.0)]
+        verts += [(x - 30, y, 0.0), (x + 30, y, 0.0)]
         if i:
             k = 2 * i
             faces.append((k - 2, k - 1, k + 1, k))
     me = bpy.data.meshes.new("river"); me.from_pydata(verts, [], faces); me.update()
     river = C.link(bpy.data.objects.new("river", me), sc)
-    river.data.materials.append(C.material("water", (0.08, 0.1, 0.11), roughness=0.05, metallic=0.0, emission=0.03))
+    river.data.materials.append(C.material("water", (0.03, 0.04, 0.04), roughness=0.04, metallic=0.0, emission=0.0))
     # lightning: a light inside the cloud in each strike's direction, one flash each
     for i, (ts, az, el) in enumerate(T.STRIKES):
         f0 = fr(ts)
@@ -78,39 +76,48 @@ def build(sc):
     # rain below the cloud
     P.rain(sc, 30000, 16, -30, BASE + 40, 9.0, (1, n), length=0.7, strength=0.18)
     # the drop: appears beside us, grows, then falls just ahead of the camera and hits the river at DROP_HIT
-    g, ge = P.drop(sc, 0.035, 30.0)
+    g, ge = P.drop(sc, 0.022, 30.0)
     f_form, f_fall, f_hit = fr(T.DROP_FALL[0] - 1.5), fr(T.DROP_FALL[0]), fr(T.DROP_HIT)
     for f, s in [(1, 30), (f_form, 30), (f_fall, 45), (f_hit - 1, 45), (f_hit, 120), (f_hit + 3, 120)]:
         ge.inputs["Strength"].default_value = s; ge.inputs["Strength"].keyframe_insert("default_value", frame=f)
     hit_xy = Vector((river_x(0.0), 0.0))
-    for f in range(1, n + 1):
-        t = tf(f)
+
+    def drop_at(t):
         if t < T.DROP_FALL[0]:
-            k = P.smooth((t - a) / 2.5)                               # from just above us (where the rise left it) to beside us
-            p = Vector((0.0, 0.75, 4.3)).lerp(Vector((0.0, 1.2, 0.2)), k) + Vector((0.0, 0.0, cam_z(t)))
-        else:
-            x = P.smooth((t - T.DROP_FALL[0]) / (T.DROP_HIT - T.DROP_FALL[0]))
-            lead = 1.6 + 6.0 * P.smooth((t - T.DROP_FALL[0]) / 1.2)
-            xy = Vector((0.0, 1.2)).lerp(hit_xy, x)
-            p = Vector((xy.x, xy.y, max(0.0, cam_z(t) - lead)))
-        g.location = p; g.keyframe_insert("location", frame=f)
+            k = P.smooth((t - a) / 2.5)                               # from just above us (where the rise left it)
+            return Vector((0.0, 0.75, 4.3)).lerp(Vector((0.0, 3.0, 1.55)), k) + Vector((0.0, 0.0, cam_z(t)))   # to ahead, under the centre
+        x = P.smooth((t - T.DROP_FALL[0]) / (T.DROP_HIT - T.DROP_FALL[0]))
+        lead = -1.55 + 9.15 * P.smooth((t - T.DROP_FALL[0]) / 1.6)     # from just under the centre to well below us
+        xy = Vector((0.0, 3.0)).lerp(hit_xy, x)
+        return Vector((xy.x, xy.y, max(0.0, cam_z(t) - lead)))
+    for f in range(1, n + 1):
+        g.location = drop_at(tf(f)); g.keyframe_insert("location", frame=f)
     cam = C.camera(sc, (0, 0, Z_IN), (0, 10, Z_IN + 6), lens=24)
+    cam.data.clip_start = 0.1; cam.data.clip_end = 1.0e6
 
     def pos(f):
         t = tf(f)
         if t < T.DROP_FALL[0]:
             return Vector((0.0, 0.0, cam_z(t)))
         x = P.smooth((t - T.DROP_FALL[0]) / (T.DROP_HIT - T.DROP_FALL[0]))
-        xy = Vector((0.0, -0.4)).lerp(hit_xy + Vector((0.0, -0.8)), x)
+        xy = Vector((0.0, 0.0)).lerp(hit_xy + Vector((0.0, -0.8)), x)
         return Vector((xy.x, xy.y, cam_z(t)))
 
     def look(f):
+        """Before the fall: up and forward in the cloud. As it falls: on the drop, so the camera tips over with it.
+        Then: down past the drop to the river."""
         t = tf(f)
         start = Vector((0.0, 0.5, 1.0))                               # as the rise ended: up, at the drop
         up = Vector((0.0, 1.0, 0.6))                                  # forward and up, in the cloud
         down = Vector((0.0, 0.35, -1.0))                              # down past the drop to the river
-        k = P.smooth((t - T.DROP_FALL[0] + 0.4) / 1.2)
-        return pos(f) + start.lerp(up, P.smooth((t - a) / 2.5)).lerp(down, k)
+        base = start.lerp(up, P.smooth((t - a) / 2.5)).normalized()
+        at_drop = (drop_at(t) - pos(f)).normalized()
+        k_on = P.smooth((t - T.DROP_FALL[0] + 0.5) / 0.5)              # swing onto the drop as it lets go
+        k_down = P.smooth((t - T.DROP_FALL[0] - 1.6) / 1.2)            # then settle into looking down
+        d = base.lerp(at_drop, k_on).lerp(down.normalized(), k_down)
+        k_up = P.smooth((t - T.DROP_HIT - 0.12) / 0.75)                 # under water: turn towards the surface
+        d = d.lerp(Vector((0.0, 1.0, 0.25)).normalized(), k_up)
+        return pos(f) + d
     P.look_along(cam, sc, pos, look, n)
-    # the plunge: spray fills the frame from the moment of impact (the gorge fades in under it)
-    P.screen_fill(cam, "spray", (0.85, 0.92, 0.95), [(1, 0), (f_hit, 0), (f_hit + 3, 0.7), (n, 0.7)])
+    # the plunge: a splash, then under the water, turning up towards the light (the gorge fades in as we surface)
+    P.underwater(cam, sc, f_hit, n, T.FPS)

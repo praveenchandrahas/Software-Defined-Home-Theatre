@@ -1,6 +1,6 @@
 {
-  "milestone": "M1.4",
-  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.4 is the one-shot rough draft (new scenes at 640x360, 8 samples, rendered in run 46228143956); this run only assembles.",
+  "milestone": "M1.5",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.5: look development of the one-shot (storm drop, terrain, splash and underwater, broken cumulus, the Earth from space), still at 640x360 and 8 samples.",
   "res": "640x360",
   "samples": {
     "eevee": 16,
@@ -16,5 +16,9 @@
     "46208439168",
     "46228143956"
   ],
-  "render": []
+  "render": [
+    "sky",
+    "sea",
+    "space"
+  ]
 }

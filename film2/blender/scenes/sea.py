@@ -11,7 +11,7 @@ from common import T
 from scenes import parts as P
 
 CYCLES = dict(volume_bounces=1, volume_step=8.0, transmission=2)
-LAYER = (1300.0, 1900.0)      # the cloud layer we climb into
+LAYER = (900.0, 1500.0)       # the cloud layer we climb into (the climb ends at about 1,140 m)
 
 
 def speed(t):
@@ -55,10 +55,12 @@ def build(sc):
     fr = lambda t: T.scene_frame("sea", t)
     P.key_node(sky, "sun_elevation", [(1, math.radians(2.5)), (fr(70.0), math.radians(0.0)), (n, math.radians(-1.6))])
     P.key_node(sky, "altitude", [(fr(c0), 2.0), (n, LAYER[0])])
-    for f, el, e in [(1, 2.5, 0.7), (fr(70.0), 0.0, 0.2), (fr(71.5), -0.8, 0.0), (n, -1.6, 0.0)]:
+    # after sunset the lamp stays on, below the horizon: it lights only what faces down - the clouds' undersides
+    for f, el, e in [(1, 2.5, 0.7), (fr(70.0), 0.0, 0.2), (fr(71.5), -0.8, 0.35), (n, -1.6, 0.35)]:
         d = Vector((0.0, math.cos(math.radians(el)), math.sin(math.radians(el))))
         sun.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler(); sun.keyframe_insert("rotation_euler", frame=f)
         li.energy = e; li.keyframe_insert("energy", frame=f)
+        li.color = (1.0, 0.85, 0.7) if el >= 0 else (1.0, 0.5, 0.3); li.keyframe_insert("color", frame=f)
     C.linear_all(sky.id_data)
     # the gorge's haze, clearing over the first two seconds of open water
     hm, hv = C.volume("haze", density=0.06, color=(1.0, 0.95, 0.88))
@@ -66,8 +68,11 @@ def build(sc):
     hz = P.slab(sc, "haze", -5, 60, 1, hm, center=(0, 30))
     hz.scale = (300, 90, 65)
     # the cloud layer above, warm from the sunset beneath it
-    P.slab(sc, "layer", LAYER[0], LAYER[1], 9000, P.cloud_material("layer", density=0.03, color=(0.95, 0.85, 0.8), scale=0.0025, contrast=3.0, glow=((0.95, 0.78, 0.75), 0.0007)), center=(0, 1500))
+    # broken cumulus above, lit from beneath by the sun just below the horizon; we end inside one of them
+    P.cumulus(sc, "layer", LAYER[0], LAYER[1], 12000, density=0.025, color=(0.95, 0.88, 0.86), coverage=0.5, scale=0.0012,
+              glow=((0.55, 0.45, 0.5), 0.0003), core=(path(n), 160.0), center=(0, 1000))
     cam = C.camera(sc, tuple(path(1)), (0, 40, 1.5), lens=20)
+    cam.data.clip_start = 0.1; cam.data.clip_end = 1.0e6
     lens = cam.data
     for f, L in [(1, 20.0), (fr(66.0), 28.0)]:
         lens.lens = L; lens.keyframe_insert("lens", frame=f)

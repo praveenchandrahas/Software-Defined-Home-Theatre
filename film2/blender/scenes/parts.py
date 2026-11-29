@@ -149,3 +149,151 @@ def look_along(cam, sc, pos_fn, look_fn, n, step=2):
 def smooth(x):
     x = min(1.0, max(0.0, x))
     return x * x * (3 - 2 * x)
+
+
+def valley_terrain(sc, river_x, half=1500.0, step=6.0, far=8000.0):
+    """Land on both sides of a river: banks dropping into the water, valley sides rising away from it, rolling
+    ground (fractal noise) and a material of field patches, woods (thicker along the river) and muddy banks.
+    The river's centreline is x = river_x(y); the water itself is a separate strip at z = 0."""
+    import numpy as np
+    from mathutils import noise
+    n = int(2 * half / step) + 1
+    xs = np.linspace(-half, half, n)
+    verts, dist = [], []
+    for y in xs:
+        cx = river_x(y)
+        for x in xs:
+            d = abs(x - cx)
+            if d < 16:
+                h = -1.2
+            elif d < 34:
+                h = -1.2 + 3.0 * smooth((d - 16) / 18)
+            else:
+                h = 1.8 + min(55.0, 0.05 * (d - 34) ** 1.15)
+            h += 12.0 * noise.fractal((x / 420.0, y / 420.0, 0.3), 0.6, 2.0, 4) * smooth((d - 30) / 120)
+            verts.append((x, y, h)); dist.append(d)
+    faces = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(n - 1) for i in range(n - 1)]
+    me = bpy.data.meshes.new("valley"); me.from_pydata(verts, [], faces); me.update()
+    at = me.attributes.new("river_dist", "FLOAT", "POINT"); at.data.foreach_set("value", dist)
+    for p in me.polygons:
+        p.use_smooth = True
+    o = C.link(bpy.data.objects.new("valley", me), sc)
+    o.data.materials.append(land_material())
+    bpy.ops.mesh.primitive_plane_add(size=far, location=(0, 0, -2.0))      # beyond the detailed valley, under it
+    outer = bpy.context.object; outer.data.materials.append(o.data.materials[0])
+    oa = outer.data.attributes.new("river_dist", "FLOAT", "POINT"); oa.data.foreach_set("value", [1000.0] * len(outer.data.vertices))
+    return o
+
+
+def land_material():
+    """Fields in patches (Voronoi cells, each its own crop colour), woods where a slow noise is high and along the
+    river, muddy banks; a fine bump so it is not plastic. Colours are dull: this is under a storm."""
+    m = bpy.data.materials.new("land"); m.use_nodes = True; nt = m.node_tree
+    bs = nt.nodes["Principled BSDF"]; bs.inputs["Roughness"].default_value = 0.9
+    pos = nt.nodes.new("ShaderNodeNewGeometry").outputs["Position"]
+    vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 1 / 110.0; vo.inputs["Randomness"].default_value = 0.55
+    nt.links.new(pos, vo.inputs["Vector"])
+    crop = nt.nodes.new("ShaderNodeValToRGB"); cr = crop.color_ramp; cr.interpolation = "CONSTANT"
+    cols = [(0.040, 0.060, 0.022), (0.070, 0.075, 0.030), (0.055, 0.045, 0.025), (0.030, 0.050, 0.020), (0.080, 0.070, 0.040)]
+    cr.elements[0].color = (*cols[0], 1); cr.elements[1].position = 0.2; cr.elements[1].color = (*cols[1], 1)
+    for i, c in enumerate(cols[2:]):
+        e = cr.elements.new(0.4 + 0.2 * i); e.color = (*c, 1)
+    nt.links.new(vo.outputs["Color"], crop.inputs["Fac"])
+    # hedges: thin dark lines on the cell borders
+    ve = nt.nodes.new("ShaderNodeTexVoronoi"); ve.feature = "DISTANCE_TO_EDGE"; ve.inputs["Scale"].default_value = 1 / 110.0; ve.inputs["Randomness"].default_value = 0.55
+    nt.links.new(pos, ve.inputs["Vector"])
+    hedge = C.math_node(nt, "LESS_THAN", ve.outputs["Distance"], 0.016)
+    # woods: a slow noise, plus a band along the river
+    wn = nt.nodes.new("ShaderNodeTexNoise"); wn.inputs["Scale"].default_value = 1 / 300.0; wn.inputs["Detail"].default_value = 6
+    nt.links.new(pos, wn.inputs["Vector"])
+    attr = nt.nodes.new("ShaderNodeAttribute"); attr.attribute_name = "river_dist"
+    near = C.math_node(nt, "LESS_THAN", attr.outputs["Fac"], 70.0)
+    woods = C.math_node(nt, "MAXIMUM", C.math_node(nt, "GREATER_THAN", wn.outputs["Fac"], 0.58), near)
+    woods = C.math_node(nt, "MAXIMUM", woods, hedge)
+    mix1 = nt.nodes.new("ShaderNodeMix"); mix1.data_type = "RGBA"
+    nt.links.new(woods, mix1.inputs[0]); nt.links.new(crop.outputs[0], mix1.inputs[6]); mix1.inputs[7].default_value = (0.012, 0.022, 0.010, 1)
+    bank = C.math_node(nt, "LESS_THAN", attr.outputs["Fac"], 26.0)
+    mix2 = nt.nodes.new("ShaderNodeMix"); mix2.data_type = "RGBA"
+    nt.links.new(bank, mix2.inputs[0]); nt.links.new(mix1.outputs[2], mix2.inputs[6]); mix2.inputs[7].default_value = (0.05, 0.042, 0.032, 1)
+    nt.links.new(mix2.outputs[2], bs.inputs["Base Color"])
+    bn = nt.nodes.new("ShaderNodeTexNoise"); bn.inputs["Scale"].default_value = 1 / 3.0; bn.inputs["Detail"].default_value = 8
+    nt.links.new(pos, bn.inputs["Vector"])
+    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.6; bump.inputs["Distance"].default_value = 1.5
+    tall = C.math_node(nt, "ADD", bn.outputs["Fac"], C.math_node(nt, "MULTIPLY", woods, 1.5))
+    nt.links.new(tall, bump.inputs["Height"]); nt.links.new(bump.outputs[0], bs.inputs["Normal"])
+    return m
+
+
+def underwater(cam, sc, f_hit, n, fps):
+    """The plunge: a white splash for a few frames, then green-blue water lit from above (brighter towards the top
+    of the frame) with bubbles streaming past towards the surface, brightening as we come up."""
+    # the water: a card 3 m ahead, gradient from deep green-blue below to light above
+    m = bpy.data.materials.new("murk"); m.use_nodes = True; nt = m.node_tree
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sx = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["UV"], sx.inputs[0])
+    mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
+    nt.links.new(sx.outputs["Y"], mix.inputs[0])
+    mix.inputs[6].default_value = (0.02, 0.07, 0.065, 1); mix.inputs[7].default_value = (0.35, 0.55, 0.5, 1)
+    em = nt.nodes.new("ShaderNodeEmission"); nt.links.new(mix.outputs[2], em.inputs["Color"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent"); ms = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(tr.outputs[0], ms.inputs[1]); nt.links.new(em.outputs[0], ms.inputs[2])
+    nt.links.new(ms.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
+    bpy.ops.mesh.primitive_plane_add(size=2.0)
+    card = bpy.context.object; card.name = "murk"; card.data.materials.append(m)
+    card.parent = cam; card.location = (0, 0, -3.0); card.scale = (4.5, 4.5, 1); card.visible_shadow = False
+    under = f_hit + 2
+    for f, opaque, s in [(1, 0, 0), (under - 1, 0, 0), (under, 1, 0.12), (under + int(0.3 * fps), 1, 0.2), (n, 1, 1.1)]:
+        ms.inputs[0].default_value = opaque; ms.inputs[0].keyframe_insert("default_value", frame=f)
+        em.inputs["Strength"].default_value = s; em.inputs["Strength"].keyframe_insert("default_value", frame=f)
+    # bubbles between the lens and the water card, streaming up (towards the camera's top-back) as we turn up
+    rnd = random.Random(11)
+    bm, _ = C.emissive("bubble", (0.8, 0.95, 0.95), 0.9)
+    for i in range(90):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=rnd.uniform(0.003, 0.012), segments=10, ring_count=6)
+        b = bpy.context.object; b.data.materials.append(bm); b.parent = cam
+        x, y, z0 = rnd.uniform(-0.9, 0.9), rnd.uniform(-0.6, 0.6), rnd.uniform(-2.6, -0.6)
+        t0 = under + rnd.randint(0, int(0.4 * fps))
+        for f, dy, dz in [(1, -3, 0), (t0 - 1, -3, 0), (t0, 0, 0), (n, 1.6, 0.9)]:
+            b.location = (x, y + dy if f >= t0 else 50.0, z0 + dz)
+            b.keyframe_insert("location", frame=f)
+    # the splash: white, opaque for a few frames at the impact
+    screen_fill(cam, "splash", (0.9, 0.95, 1.0), [(1, 0), (f_hit - 1, 0), (f_hit + 1, 0.9), (under + 1, 0.9), (under + 4, 0)], dist=0.15)
+
+
+def cumulus(sc, name, z0, z1, size, density=0.03, color=(0.9, 0.85, 0.85), coverage=0.45, scale=0.0022,
+            glow=None, key=None, core=None, center=(0.0, 0.0)):
+    """A field of broken cumulus between z0 and z1: flat bases, tops that narrow and bump upwards, sky between.
+    'core' = (point, radius): a cloud guaranteed around that point (a join happens inside it)."""
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = scale; nz.inputs["Detail"].default_value = 10; nz.inputs["Roughness"].default_value = 0.62
+    nt.links.new(geo.outputs["Position"], nz.inputs["Vector"])
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sx = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Generated"], sx.inputs[0])
+    z = sx.outputs["Z"]
+    cut = C.math_node(nt, "MULTIPLY_ADD", z, 0.22, 1.0 - coverage)              # tops narrow as they rise
+    v = C.math_node(nt, "SUBTRACT", nz.outputs["Fac"], cut)
+    v = C.math_node(nt, "DIVIDE", v, 0.06)
+    v = C.math_node(nt, "MINIMUM", C.math_node(nt, "MAXIMUM", v, 0.0), 1.0)
+    base = C.math_node(nt, "MINIMUM", C.math_node(nt, "DIVIDE", z, 0.03), 1.0)  # flat bases
+    d = C.math_node(nt, "MULTIPLY", C.math_node(nt, "MULTIPLY", v, base), density)
+    if core:
+        p0, r = core
+        vm = nt.nodes.new("ShaderNodeVectorMath"); vm.operation = "DISTANCE"
+        nt.links.new(geo.outputs["Position"], vm.inputs[0]); vm.inputs[1].default_value = tuple(p0)
+        c = C.math_node(nt, "DIVIDE", C.math_node(nt, "SUBTRACT", r, vm.outputs["Value"]), 0.3 * r)
+        c = C.math_node(nt, "MINIMUM", C.math_node(nt, "MAXIMUM", c, 0.0), 1.0)
+        d = C.math_node(nt, "MAXIMUM", d, C.math_node(nt, "MULTIPLY", c, density))
+    if key:
+        d = C.math_node(nt, "MULTIPLY", d, C.value_node(nt, key).outputs[0])
+    vp = nt.nodes.new("ShaderNodeVolumePrincipled")
+    vp.inputs["Color"].default_value = (*color, 1); vp.inputs["Anisotropy"].default_value = 0.6
+    nt.links.new(d, vp.inputs["Density"])
+    if glow:
+        vp.inputs["Emission Color"].default_value = (*glow[0], 1)
+        nt.links.new(C.math_node(nt, "MULTIPLY", d, glow[1] / max(density, 1e-6)), vp.inputs["Emission Strength"])
+    nt.links.new(vp.outputs[0], nt.nodes["Material Output"].inputs["Volume"])
+    return slab(sc, name, z0, z1, size, m, center=center)
