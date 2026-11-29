@@ -223,14 +223,14 @@ the raw REW exports in `data/rew/`.
 
 ## The intro film
 
-[`intro/`](intro/) generates a 60 second original cinematic for this 5.1.2 rig, "A file becomes a room": HDR10 picture and sound from one score (shadow detail, object panning, a scope-to-16:9 opening, height channels, the Rec.709 gamut, HDR10 tone mapping, dynamics), a synthetic voice-over, and positions pre-rendered to speaker channels (not Dolby Atmos, no objects at playback). The video files are built from the source, not stored here. Checked by measuring the files; **not yet watched, listened to or played on the rig**. Details and stills: [docs/intro.md](docs/intro.md).
+[`intro/`](intro/) generates a 70 second original cinematic for this 5.1.2 rig, "A file becomes a room": HDR10 picture and sound from one score (shadow detail, object panning, a scope-to-16:9 opening, height channels, the Rec.709 gamut, HDR10 tone mapping, dynamics), a synthetic voice-over, and positions pre-rendered to speaker channels (not Dolby Atmos, no objects at playback). The video files are built from the source, not stored here. Checked by measuring the files; **not yet watched, listened to or played on the rig**. Details and stills: [docs/intro.md](docs/intro.md).
 
 ## Repository layout
 
 ```
 docs/        the documentation (start with architecture.md and runbook.md); docs/graphs/ holds every graph, docs/img the diagrams
 scripts/     preflight (read-only health report), collect-versions.sh, clone-all.sh, test-all.sh
-intro/       the source of the 60 second intro film (docs/intro.md)
+intro/       the source of the 70 second intro film (docs/intro.md)
 tools/       the figure and diagram generators: make-graphs.py, make-recording-graphs.py, make-verification-figures.py,
              make-architecture-diagram.py, make-system-overview.py, build-writeup-page.py
              (they read the other repositories: set-eq.py from linux-theater-dsp, REW data and analysers from Roomtone (formerly theater-measurement))

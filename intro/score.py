@@ -6,8 +6,16 @@ import math
 import numpy as np
 
 FPS = 24
-DUR = 60.0
 FS = 48000
+
+# The film was first cut at 60 s. Two clips were later spliced into it, and every other time in this file is a time
+# on that first cut ("old time"). film_time() and old_time() convert. Inside a clip old_time() returns None.
+OLD_DUR = 60.0
+SPLICES = [          # (old time of the cut, old time where it resumes, length of the clip in s, name)
+    (34.8, 35.0, 4.0, "colour"),      # after the Rec.709 chart: every colour inside the triangle at once
+    (39.9, 39.9, 6.5, "sunset"),      # after the tone-mapping patches: a sunset, clipped and then tone mapped
+]
+DUR = OLD_DUR + sum(n - (b - a) for a, b, n, _ in SPLICES)
 
 # Directions from the seat, the measured layout used by Spatial-Lab.
 SPEAKERS = {
@@ -24,6 +32,37 @@ FILE_ORDER = ["FL", "FR", "C", "LFE", "TFL", "TFR", "SL", "SR"]
 def smooth(a, b, t):
     x = np.clip((t - a) / (b - a), 0.0, 1.0)
     return x * x * (3 - 2 * x)
+
+
+def clip_spans():
+    """(film time where the clip starts, length, name) for each splice."""
+    out, shift = [], 0.0
+    for a, b, n, name in SPLICES:
+        out.append((a + shift, n, name))
+        shift += n - (b - a)
+    return out
+
+
+def old_time(t):
+    """Film time -> (old time, None), or (None, (clip name, seconds into the clip))."""
+    shift = 0.0
+    for (a, b, n, name), (start, _, _) in zip(SPLICES, clip_spans()):
+        if t < start:
+            return t - shift, None
+        if t < start + n:
+            return None, (name, t - start)
+        shift += n - (b - a)
+    return t - shift, None
+
+
+def film_time(t_old):
+    """Old time -> film time (for a time that was not cut out)."""
+    shift = 0.0
+    for a, b, n, _ in SPLICES:
+        if t_old < a:
+            break
+        shift += n - (b - a)
+    return t_old + shift
 
 
 def polar(az_deg, el_deg, r):
@@ -103,11 +142,11 @@ CAPTIONS = [
 
 # What each stretch is showing: (in, out, heading, description)
 LABELS = [
-    (0.5, 7.0, "SHADOW DETAIL", "near-black steps, in nits"),
+    (0.5, 7.0, "SHADOW DETAIL", "six squares from 0.05 to 2 nits, just above black: in a dark room all six can be told apart"),
     (7.4, 15.8, "OBJECT PANNING", "eight sounds moving around the seat"),
     (16.0, 19.8, "ASPECT RATIO", "scope opening to the full 16:9 frame"),
     (20.1, 27.6, "HEIGHT CHANNELS", "sound from the two ceiling speakers"),
-    (28.2, 34.9, "COLOUR GAMUT", "Rec.709 on the CIE 1931 chromaticity chart"),
+    (28.2, 34.8, "COLOUR GAMUT", "Rec.709 on the CIE 1931 chromaticity chart"),
     (35.1, 39.8, "HDR10 TONE MAPPING", "patches up to 1000 nits, fitted to the screen by the player"),
     (40.1, 43.0, "DYNAMIC RANGE", "the quiet before the peak"),
     (43.0, 45.0, "OBJECT PANNING", "front to back, overhead"),
@@ -117,3 +156,23 @@ OPEN = (16.0, 19.2)                              # the frame grows from scope to
 GAMUT_T = (28.6, 29.4, 30.2, 31.8)               # red, green, blue, white
 HDR_NITS = [60, 100, 200, 400, 1000]
 HDR_T = [35.3, 36.0, 36.7, 37.4, 38.1]
+
+# The spliced clips, in seconds from the start of each clip: captions (in, out, caption, spoken line, LUFS), labels.
+CLIP_CAPTIONS = {
+    "colour": [(0.7, 3.4, "Every colour this screen can show.", "Every colour this screen can show.", -25.0)],
+    "sunset": [(0.6, 3.0, "Without it, the brightest light is cut off.", "Without it, the brightest light is cut off.", -25.0),
+               (3.4, 5.9, "With it, the sky keeps its detail.", "With it, the sky keeps its detail.", -25.0)],
+}
+CLIP_LABELS = {
+    "colour": [(0.0, 3.6, "COLOUR GAMUT", "every colour inside the Rec.709 triangle, at full saturation; not a wider gamut")],
+    "sunset": [(0.3, 6.1, "HDR10 TONE MAPPING", "a sunset with highlights up to 1000 nits, on a projector that reaches 60")],
+}
+SUNSET_WIPE = (3.0, 5.0)                         # the line between clipped and tone mapped crosses the frame
+
+
+def all_captions():
+    """Every spoken line in film time, in the order of the files in vo/: (in, out, caption, line, LUFS)."""
+    out = [(film_time(a), film_time(a) + (b - a), c, say, l) for a, b, c, say, l in CAPTIONS]
+    for start, _, name in clip_spans():
+        out += [(start + a, start + b, c, say, l) for a, b, c, say, l in CLIP_CAPTIONS.get(name, [])]
+    return out

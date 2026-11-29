@@ -11,7 +11,7 @@ import score as S
 name = sys.argv[1] if len(sys.argv) > 1 else "af_heart"
 tts = Kokoro("models/kokoro-v1.0.onnx", "models/voices-v1.0.bin")
 os.makedirs("vo", exist_ok=True)
-for i, (t0, t1, _, say, _) in enumerate(S.CAPTIONS):
+for i, (t0, t1, _, say, _) in enumerate(S.all_captions()):
     audio, sr = tts.create(say, voice=name, speed=0.92, lang="en-us")
     sf.write("vo/%02d.wav" % i, audio, sr, subtype="PCM_16")
     print("%02d  %.2f s of %.2f  %s" % (i, len(audio) / sr, t1 - t0, say))
