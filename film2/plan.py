@@ -22,4 +22,4 @@ for name, (a, b, engine) in T.SCENES.items():
                      "res": cfg["res"], "samples": cfg["samples"][engine], "codec": cfg.get("codec", "ZIP")})
 print(json.dumps({"include": jobs}))
 if cfg.get("reuse_run"):
-    print("render %s; the other scenes' frames come from run %s" % (only or "nothing", cfg["reuse_run"]), file=sys.stderr)
+    print("render %s; the other scenes' frames come from run(s) %s" % (only or "nothing", cfg["reuse_run"]), file=sys.stderr)

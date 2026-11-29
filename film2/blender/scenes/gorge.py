@@ -53,67 +53,103 @@ def cam_pos(t):
 
 
 def rock_material():
+    """Sandstone: layers that wander and vary in spacing (two band textures, warped by a large noise), colour
+    patches, dark streaks running down the walls, shadow in the hollows, darker and glossy where it is wet."""
     m = bpy.data.materials.new("sandstone")
     m.use_nodes = True
     nt = m.node_tree
+    N, L_ = nt.nodes.new, nt.links.new
     p = nt.nodes["Principled BSDF"]
-    geo = nt.nodes.new("ShaderNodeNewGeometry")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sep.inputs[0])
-    # strata: bands along the height, bent by noise
-    wave = nt.nodes.new("ShaderNodeTexWave"); wave.wave_type = "BANDS"; wave.bands_direction = "Z"
-    wave.inputs["Scale"].default_value = 0.45; wave.inputs["Distortion"].default_value = 4.0
-    wave.inputs["Detail"].default_value = 3.0; wave.inputs["Detail Scale"].default_value = 1.0
-    nt.links.new(geo.outputs["Position"], wave.inputs["Vector"])
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    geo = N("ShaderNodeNewGeometry")
+    sep = N("ShaderNodeSeparateXYZ"); L_(geo.outputs["Position"], sep.inputs[0])
+    # warp the position so the layers bend and bunch
+    warp = N("ShaderNodeTexNoise"); warp.inputs["Scale"].default_value = 0.05; warp.inputs["Detail"].default_value = 2.0
+    L_(geo.outputs["Position"], warp.inputs["Vector"])
+    ws = N("ShaderNodeVectorMath"); ws.operation = "SCALE"; ws.inputs["Scale"].default_value = 7.0
+    L_(warp.outputs["Color"], ws.inputs[0])
+    wp = N("ShaderNodeVectorMath"); wp.operation = "ADD"
+    L_(geo.outputs["Position"], wp.inputs[0]); L_(ws.outputs["Vector"], wp.inputs[1])
+    waves = []
+    for scale, dist in ((0.32, 2.5), (1.3, 3.5)):
+        w = N("ShaderNodeTexWave"); w.wave_type = "BANDS"; w.bands_direction = "Z"
+        w.inputs["Scale"].default_value = scale; w.inputs["Distortion"].default_value = dist
+        w.inputs["Detail"].default_value = 2.0
+        L_(wp.outputs["Vector"], w.inputs["Vector"]); waves.append(w)
+    mixw = N("ShaderNodeMix"); mixw.data_type = "FLOAT"; mixw.inputs["Factor"].default_value = 0.35
+    L_(waves[0].outputs["Fac"], mixw.inputs["A"]); L_(waves[1].outputs["Fac"], mixw.inputs["B"])
+    ramp = N("ShaderNodeValToRGB")
     els = ramp.color_ramp.elements
-    els[0].position, els[0].color = 0.0, (0.5, 0.16, 0.06, 1)
-    els[1].position, els[1].color = 1.0, (0.7, 0.34, 0.14, 1)
-    e = els.new(0.5); e.color = (0.6, 0.22, 0.08, 1)
-    nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+    els[0].position, els[0].color = 0.0, (0.52, 0.19, 0.07, 1)
+    els[1].position, els[1].color = 1.0, (0.70, 0.38, 0.17, 1)
+    for pos, col in ((0.25, (0.62, 0.26, 0.10)), (0.45, (0.66, 0.31, 0.12)), (0.7, (0.57, 0.22, 0.085))):
+        e = els.new(pos); e.color = col + (1,)
+    L_(mixw.outputs["Result"], ramp.inputs["Fac"])
+    # paler patches
+    patch = N("ShaderNodeTexNoise"); patch.inputs["Scale"].default_value = 0.09; patch.inputs["Detail"].default_value = 3.0
+    pr = N("ShaderNodeMapRange"); L_(patch.outputs["Fac"], pr.inputs["Value"])
+    pr.inputs["From Min"].default_value = 0.5; pr.inputs["From Max"].default_value = 0.75
+    pr.inputs["To Max"].default_value = 0.45
+    pale = N("ShaderNodeMix"); pale.data_type = "RGBA"; L_(pr.outputs["Result"], pale.inputs["Factor"])
+    L_(ramp.outputs["Color"], pale.inputs["A"]); pale.inputs["B"].default_value = (0.8, 0.58, 0.36, 1)
+    # dark streaks down the walls: noise stretched along the height
+    mp = N("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1.6, 1.6, 0.06)
+    L_(geo.outputs["Position"], mp.inputs["Vector"])
+    st = N("ShaderNodeTexNoise"); st.inputs["Scale"].default_value = 1.0; st.inputs["Detail"].default_value = 4.0
+    L_(mp.outputs["Vector"], st.inputs["Vector"])
+    sr = N("ShaderNodeMapRange"); L_(st.outputs["Fac"], sr.inputs["Value"])
+    sr.inputs["From Min"].default_value = 0.55; sr.inputs["From Max"].default_value = 0.7
+    sr.inputs["To Max"].default_value = 0.5
+    streak = N("ShaderNodeMix"); streak.data_type = "RGBA"; streak.blend_type = "MULTIPLY"
+    L_(sr.outputs["Result"], streak.inputs["Factor"])
+    L_(pale.outputs["Result"], streak.inputs["A"]); streak.inputs["B"].default_value = (0.35, 0.22, 0.16, 1)
+    # shadow in the hollows
+    ao = N("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 1.5
+    aom = N("ShaderNodeMix"); aom.data_type = "RGBA"; aom.blend_type = "MULTIPLY"; aom.inputs["Factor"].default_value = 0.55
+    L_(streak.outputs["Result"], aom.inputs["A"]); L_(ao.outputs["AO"], aom.inputs["B"])
     # wet at the bottom: darker and glossy within 2.5 m of the water
-    mr = nt.nodes.new("ShaderNodeMapRange"); nt.links.new(sep.outputs["Z"], mr.inputs["Value"])
+    mr = N("ShaderNodeMapRange"); L_(sep.outputs["Z"], mr.inputs["Value"])
     mr.inputs["From Min"].default_value = 0.2; mr.inputs["From Max"].default_value = 2.5
     mr.inputs["To Min"].default_value = 1.0; mr.inputs["To Max"].default_value = 0.0
-    dark = nt.nodes.new("ShaderNodeMix"); dark.data_type = "RGBA"
-    nt.links.new(mr.outputs["Result"], dark.inputs["Factor"])
-    nt.links.new(ramp.outputs["Color"], dark.inputs["A"]); dark.inputs["B"].default_value = (0.08, 0.03, 0.02, 1)
-    # green on top of the land at the exit: faces that point up
-    up = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Normal"], up.inputs[0])
-    gr = nt.nodes.new("ShaderNodeMapRange"); nt.links.new(up.outputs["Z"], gr.inputs["Value"])
-    gr.inputs["From Min"].default_value = 0.75; gr.inputs["From Max"].default_value = 0.95
-    grass = nt.nodes.new("ShaderNodeMix"); grass.data_type = "RGBA"
-    nt.links.new(gr.outputs["Result"], grass.inputs["Factor"])
-    nt.links.new(dark.outputs["Result"], grass.inputs["A"]); grass.inputs["B"].default_value = (0.09, 0.28, 0.05, 1)
-    nt.links.new(grass.outputs["Result"], p.inputs["Base Color"])
-    rough = nt.nodes.new("ShaderNodeMapRange"); nt.links.new(mr.outputs["Result"], rough.inputs["Value"])
-    rough.inputs["To Min"].default_value = 0.85; rough.inputs["To Max"].default_value = 0.18
-    nt.links.new(rough.outputs["Result"], p.inputs["Roughness"])
-    # grooves along the strata, and a little grain
-    noise = nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 4.0
-    noise.inputs["Detail"].default_value = 3.0
-    hgt = nt.nodes.new("ShaderNodeMix"); hgt.data_type = "FLOAT"; hgt.inputs["Factor"].default_value = 0.25
-    nt.links.new(wave.outputs["Fac"], hgt.inputs["A"]); nt.links.new(noise.outputs["Fac"], hgt.inputs["B"])
-    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.18
-    nt.links.new(hgt.outputs["Result"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
+    dark = N("ShaderNodeMix"); dark.data_type = "RGBA"; dark.blend_type = "MULTIPLY"
+    L_(mr.outputs["Result"], dark.inputs["Factor"])
+    L_(aom.outputs["Result"], dark.inputs["A"]); dark.inputs["B"].default_value = (0.3, 0.22, 0.18, 1)
+    L_(dark.outputs["Result"], p.inputs["Base Color"])
+    rough = N("ShaderNodeMapRange"); L_(mr.outputs["Result"], rough.inputs["Value"])
+    rough.inputs["To Min"].default_value = 0.82; rough.inputs["To Max"].default_value = 0.15
+    L_(rough.outputs["Result"], p.inputs["Roughness"])
+    # relief: grooves along the fine layers, and grain
+    grain = N("ShaderNodeTexNoise"); grain.inputs["Scale"].default_value = 9.0; grain.inputs["Detail"].default_value = 4.0
+    hgt = N("ShaderNodeMix"); hgt.data_type = "FLOAT"; hgt.inputs["Factor"].default_value = 0.3
+    L_(waves[1].outputs["Fac"], hgt.inputs["A"]); L_(grain.outputs["Fac"], hgt.inputs["B"])
+    bump = N("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.3; bump.inputs["Distance"].default_value = 0.05
+    L_(hgt.outputs["Result"], bump.inputs["Height"]); L_(bump.outputs["Normal"], p.inputs["Normal"])
     return m
 
 
 def water_material():
-    m = C.material("river", (0.015, 0.04, 0.045), roughness=0.06)
+    """Dark green-brown river water: two scales of ripple running downstream, a little rougher in places."""
+    m = C.material("river", (0.008, 0.02, 0.016), roughness=0.05)
     nt = m.node_tree
     p = nt.nodes["Principled BSDF"]
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    mp = nt.nodes.new("ShaderNodeMapping"); nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-    mp.inputs["Scale"].default_value = (1.0, 0.35, 1.0)          # ripples stretched along the flow
+    tc = nt.nodes.new("ShaderNodeNewGeometry")                     # world position: the plane is scaled hugely
+    mp = nt.nodes.new("ShaderNodeMapping"); nt.links.new(tc.outputs["Position"], mp.inputs["Vector"])
+    mp.inputs["Scale"].default_value = (1.0, 0.4, 1.0)            # ripples stretched along the flow
     n = C.scene_frames("gorge")
     for f, y in [(1, 0.0), (n, -3.0 * n / T.FPS)]:                 # the water runs downstream at 3 m/s
         mp.inputs["Location"].default_value = (0.0, y, 0.0)
         mp.inputs["Location"].keyframe_insert("default_value", frame=f)
-    noise = nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 2.2
-    noise.inputs["Detail"].default_value = 6.0
-    nt.links.new(mp.outputs["Vector"], noise.inputs["Vector"])
-    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.25
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
+    big = nt.nodes.new("ShaderNodeTexNoise"); big.inputs["Scale"].default_value = 0.9; big.inputs["Detail"].default_value = 3.0
+    small = nt.nodes.new("ShaderNodeTexNoise"); small.inputs["Scale"].default_value = 7.0; small.inputs["Detail"].default_value = 5.0
+    for t_ in (big, small):
+        nt.links.new(mp.outputs["Vector"], t_.inputs["Vector"])
+    h = nt.nodes.new("ShaderNodeMix"); h.data_type = "FLOAT"; h.inputs["Factor"].default_value = 0.4
+    nt.links.new(big.outputs["Fac"], h.inputs["A"]); nt.links.new(small.outputs["Fac"], h.inputs["B"])
+    bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.8
+    bump.inputs["Distance"].default_value = 0.04                 # Blender 5 defaults to 1 mm, which shows nothing
+    nt.links.new(h.outputs["Result"], bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
+    rr = nt.nodes.new("ShaderNodeMapRange"); nt.links.new(big.outputs["Fac"], rr.inputs["Value"])
+    rr.inputs["To Min"].default_value = 0.02; rr.inputs["To Max"].default_value = 0.14
+    nt.links.new(rr.outputs["Result"], p.inputs["Roughness"])
     return m
 
 
@@ -129,7 +165,8 @@ def walls(sc, mat):
             for z in zs:
                 hw = 4.2 + 0.08 * z + 0.0016 * z * z - jut(side, y, z) + opening(y)
                 wob = (1.1 * math.sin(0.33 * z + 0.05 * y + side) + 0.7 * math.sin(0.19 * y + 0.11 * z)
-                       + 0.35 * math.sin(0.9 * z + 0.4 * y))
+                       + 0.35 * math.sin(0.9 * z + 0.4 * y) + 0.22 * math.sin(1.7 * z - 0.23 * y + 2 * side)
+                       + 0.12 * math.sin(2.9 * z + 0.61 * y))
                 prof.append((side * (hw + wob), z))
             edge = prof[-1][0]
             for d in (2.0, 8.0, 30.0, 120.0, 500.0):                 # the land beyond the rim
@@ -150,6 +187,9 @@ def walls(sc, mat):
         me.shade_smooth()
         o = C.link(bpy.data.objects.new("wall%d" % side, me), sc)
         o.data.materials.append(mat)
+        sub = o.modifiers.new("sub", "SUBSURF"); sub.levels = 0; sub.render_levels = 1
+        tex = bpy.data.textures.new("relief%d" % side, "CLOUDS"); tex.noise_scale = 1.1; tex.noise_depth = 3
+        dis = o.modifiers.new("relief", "DISPLACE"); dis.texture = tex; dis.strength = 0.3; dis.texture_coords = "GLOBAL"
         print("gorge: wall %+d has %d vertices" % (side, len(verts)), flush=True)
 
 

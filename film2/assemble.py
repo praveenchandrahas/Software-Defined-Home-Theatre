@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--allow-missing", action="store_true")
     ap.add_argument("--width", type=int, default=1920)
+    ap.add_argument("--final", action="store_true", help="final encode: HDR10 CRF 14 slow with dark-area AQ, SDR CRF 16 slow")
     a = ap.parse_args()
     W = a.width
     H = W * 9 // 16
@@ -90,9 +91,9 @@ def main():
         for i, (t0, title) in enumerate(CHAPTERS):
             t1 = CHAPTERS[i + 1][0] if i + 1 < len(CHAPTERS) else T.DUR
             f.write("[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n" % (t0 * 1000, t1 * 1000, title))
-    enc_h = hdr.encoder("tmp-hdr.mkv", W, H, T.FPS, maxcll=1000, maxfall=120)
+    enc_h = hdr.encoder("tmp-hdr.mkv", W, H, T.FPS, maxcll=1000, maxfall=120, final=a.final)
     enc_s = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(T.FPS),
-                              "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+                              "-i", "-", "-c:v", "libx264", "-preset", "slow" if a.final else "medium", "-crf", "16" if a.final else "18", "-pix_fmt", "yuv420p",
                               "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "tmp-sdr.mkv"],
                              stdin=subprocess.PIPE)
     missing, lum_full, lum_q, peaks = [], [], [], []

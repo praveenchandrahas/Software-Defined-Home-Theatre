@@ -29,7 +29,7 @@ jobs:
           m=$(python3 film2/plan.py film2/render.json)
           echo "matrix=$m" >> "$GITHUB_OUTPUT"
           echo "jobs=$(echo "$m" | jq '.include | length')" >> "$GITHUB_OUTPUT"
-          echo "reuse=$(jq -r '.reuse_run // ""' film2/render.json)" >> "$GITHUB_OUTPUT"
+          echo "reuse=$(jq -r '(.reuse_run // []) | if type == "array" then join(" ") else . end' film2/render.json)" >> "$GITHUB_OUTPUT"
           echo "rendered=$(jq -r '(.render // []) | join(" ")' film2/render.json)" >> "$GITHUB_OUTPUT"
           echo "name=sdht-film2-$(jq -r '.milestone' film2/render.json | tr 'A-Z.' 'a-z-')" >> "$GITHUB_OUTPUT"
   render:
@@ -125,19 +125,19 @@ jobs:
           pattern: frames-*
           path: frames/new
           merge-multiple: true
-      - uses: actions/download-artifact@v4
-        if: needs.plan.outputs.reuse != ''
-        with:
-          pattern: frames-*
-          path: frames/old
-          merge-multiple: true
-          run-id: ${{ needs.plan.outputs.reuse }}
-          github-token: ${{ github.token }}
-      - name: Keep only the earlier run's frames for scenes not rendered this time
+      - name: Frames from earlier runs (later runs win), then drop the scenes rendered this time
         if: needs.plan.outputs.reuse != ''
         env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE: ${{ needs.plan.outputs.reuse }}
           RENDERED: ${{ needs.plan.outputs.rendered }}
         run: |
+          mkdir -p frames/old
+          for id in $REUSE; do
+            echo "downloading frames from run $id"
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'frames-*' -D "dl-$id"
+            find "dl-$id" -name '*.exr' -exec cp -f {} frames/old/ \;
+          done
           for s in $RENDERED; do rm -f frames/old/"${s}"_*.exr; done
           echo "reused: $(ls frames/old | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"
           echo "new:    $(ls frames/new 2>/dev/null | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"

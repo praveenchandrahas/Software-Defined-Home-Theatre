@@ -62,7 +62,7 @@ def bolt(sc, i, top, f0):
         ob.hide_render = hide
         ob.keyframe_insert("hide_render", frame=f)
     m, e = C.emissive("bolt%d" % i, (0.75, 0.85, 1.0), 0)
-    for f, s in [(f0 - 1, 0), (f0, 30), (f0 + 1, 6), (f0 + 2, 22), (f0 + 4, 0)]:
+    for f, s in [(f0 - 1, 0), (f0, 30), (f0 + 3, 8), (f0 + 6, 0)]:          # one flash per strike (flash safety)
         e.inputs["Strength"].default_value = s
         e.inputs["Strength"].keyframe_insert("default_value", frame=f)
     cu.materials.append(m)
@@ -79,13 +79,13 @@ def build(sc):
         bolt(sc, i, top, f0)
         li = bpy.data.lights.new("flash%d" % i, "POINT"); li.shadow_soft_size = 4
         lo = C.link(bpy.data.objects.new("flash%d" % i, li), sc); lo.location = top + Vector((0, 4, -1))
-        for f, en in [(f0 - 1, 0), (f0, 2.5e5), (f0 + 1, 6e4), (f0 + 2, 1.8e5), (f0 + 6, 0)]:
+        for f, en in [(f0 - 1, 0), (f0, 2.5e5), (f0 + 3, 6e4), (f0 + 8, 0)]:
             li.energy = en
             li.keyframe_insert("energy", frame=f)
         # a dim afterglow inside the cloud while the thunder rolls
         ag = bpy.data.lights.new("glow%d" % i, "POINT"); ag.shadow_soft_size = 8; ag.color = (0.6, 0.7, 1.0)
         go = C.link(bpy.data.objects.new("glow%d" % i, ag), sc); go.location = top + Vector((0, 6, 1))
-        for f, en in [(f0 - 1, 0), (f0 + 3, 14000), (f0 + 30, 5000), (f0 + 70, 0)]:   # the cloud stays lit a while
+        for f, en in [(f0 - 1, 0), (f0 + 1, 14000), (f0 + 30, 5000), (f0 + 70, 0)]:   # the cloud stays lit a while
             ag.energy = en
             ag.keyframe_insert("energy", frame=f)
     moon = bpy.data.lights.new("moon", "SUN"); moon.energy = 0.12; moon.color = (0.6, 0.7, 1.0)

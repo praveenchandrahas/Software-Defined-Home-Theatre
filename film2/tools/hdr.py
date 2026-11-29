@@ -37,14 +37,16 @@ def to_yuv(nits, n, peak=1000.0):
     return yq.tobytes() + cbq.tobytes() + crq.tobytes()
 
 
-def encoder(path, w=1920, h=1080, fps=24, maxcll=1000, maxfall=100, crf=18, audio=None, title=None):
+def encoder(path, w=1920, h=1080, fps=24, maxcll=1000, maxfall=100, crf=18, audio=None, title=None, final=False):
+    """final: more bits, and more of them for dark flat areas, where a starved HEVC encode bands first."""
+    preset, crf, aq = ("slow", 14, ":aq-mode=3:aq-strength=1.0") if final else ("medium", crf, "")
     x265 = ("hdr10=1:hdr10-opt=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:"
             "master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):"
-            "max-cll=%d,%d:log-level=error" % (maxcll, maxfall))
+            "max-cll=%d,%d:log-level=error" % (maxcll, maxfall) + aq)
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "yuv420p10le", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-"]
     if audio:
         cmd += ["-i", audio, "-map", "0:v", "-map", "1:a", "-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]
-    cmd += ["-c:v", "libx265", "-preset", "medium", "-crf", str(crf), "-x265-params", x265,
+    cmd += ["-c:v", "libx265", "-preset", preset, "-crf", str(crf), "-x265-params", x265,
             "-color_primaries", "bt2020", "-color_trc", "smpte2084", "-colorspace", "bt2020nc", "-color_range", "tv"]
     if title:
         cmd += ["-metadata", "title=" + title]

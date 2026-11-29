@@ -1,6 +1,6 @@
 {
-  "milestone": "M1.1",
-  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from reuse_run's frames.",
+  "milestone": "M1.2",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win).",
   "res": "960x540",
   "samples": {
     "eevee": 16,
@@ -8,15 +8,15 @@
   },
   "chunk": {
     "eevee": 96,
-    "cycles": 60
+    "cycles": 30
   },
   "codec": "DWAA",
-  "reuse_run": "46145134018",
+  "reuse_run": [
+    "46145134018",
+    "46167004768"
+  ],
   "render": [
-    "echo",
     "storm",
-    "gorge",
-    "landing",
-    "title"
+    "gorge"
   ]
 }
