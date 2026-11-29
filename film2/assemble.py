@@ -13,7 +13,7 @@ import timeline as T                      # noqa: E402
 import exr_preview, hdr                   # noqa: E402
 
 CHAPTERS = [(0.0, "Black"), (8.0, "The room"), (18.0, "Rain"), (30.0, "Storm"), (42.0, "One drop"), (50.0, "The gorge"),
-            (65.0, "Valleys"), (77.0, "Orbit"), (87.0, "Silence"), (88.5, "Home"), (102.0, "Title")]
+            (65.0, "Valleys"), (79.0, "Orbit"), (86.2, "Silence"), (88.5, "Home"), (102.0, "Title")]
 STOCK_GAIN = 0.55          # stock is SDR: its white lands at 55 nits, below the rendered highlights
 SDR_PEAK = 100.0
 
@@ -27,15 +27,22 @@ def stock_frames(path, t_in, dur, w, h):
     fps = int(num) / int(den)
     timing = f"setpts=N/({T.FPS}*TB)" if abs(fps - T.FPS) / T.FPS < 0.05 else f"fps={T.FPS}"
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t_in), "-i", path, "-vf",
-                          f"{timing},scale={w}:{h}:flags=lanczos,format=rgb24", "-frames:v", str(int(dur * T.FPS) + 2),
+                          f"{timing},scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,crop={w}:{h},format=rgb24", "-frames:v", str(int(dur * T.FPS) + 2),
                           "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
     print("stock %s: %.3f fps, %s" % (os.path.basename(path), fps, timing), flush=True)
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)
 
 
-def stock_to_nits(rgb8, gain=STOCK_GAIN, cool=True):
-    v = (rgb8.astype(np.float32) / 255.0) ** 2.4 * 100.0 * gain
+def stock_to_nits(rgb8, gain=STOCK_GAIN, cool=True, highlight=0.0):
+    """SDR stock to light in the room. 'highlight' lifts what the SDR camera clipped (a sun) up to that many nits more,
+    keeping its colour, so a real sun is brighter than a white wall in the HDR cut."""
+    c = rgb8.astype(np.float32) / 255.0
+    v = c ** 2.4 * 100.0 * gain
     v = np.maximum(v - 0.15, 0)                                     # a little deeper black
+    if highlight:
+        mx = c.max(axis=2, keepdims=True)
+        m = np.clip((mx - 0.82) / 0.18, 0, 1) ** 2
+        v = v + m * highlight * (c / np.maximum(mx, 1e-3)) ** 2.4
     return v * np.array([0.92, 0.98, 1.08], np.float32) if cool else v   # rain cooler to sit with the CG; valleys as shot
 
 

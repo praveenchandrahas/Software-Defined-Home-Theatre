@@ -77,7 +77,7 @@ if __name__ == "__main__":
         r = {"id": c["id"], "use": c["use"]}
         try:
             if not os.path.exists(path):
-                r["final_url"] = download("https://www.pexels.com/download/video/%d/" % c["id"], path)
+                r["final_url"] = download(c.get("url") or "https://www.pexels.com/download/video/%d/" % c["id"], path)
             r["sha256"] = sha256(path)
             if c.get("sha256") and c["sha256"] != r["sha256"]:
                 r["error"] = "checksum differs from the manifest"

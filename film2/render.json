@@ -1,5 +1,5 @@
 {
-  "milestone": "M1.2",
+  "milestone": "M1.3",
   "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win).",
   "res": "960x540",
   "samples": {
@@ -13,10 +13,8 @@
   "codec": "DWAA",
   "reuse_run": [
     "46145134018",
-    "46167004768"
+    "46167004768",
+    "46208439168"
   ],
-  "render": [
-    "storm",
-    "gorge"
-  ]
+  "render": []
 }

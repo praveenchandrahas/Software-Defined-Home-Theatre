@@ -26,16 +26,17 @@ SCENES = {
     "storm": (30.0, 42.0, "eevee"),
     "drop": (42.0, 50.0, "eevee"),
     "gorge": (50.0, 65.0, "cycles"),
-    "earth": (77.0, 87.0, "cycles"),
     "landing": (88.5, 102.0, "eevee"),
     "title": (102.0, 112.0, "eevee"),
 }
 # Stock: (name, Pexels id, film start, film end, in-point in the clip)
-# (name, Pexels id, film start, film end, in-point in the clip[, white in nits / 100, cool grade])
+# (name, Pexels id, film start, film end, in-point in the clip[, white in nits / 100, cool grade, highlight boost in nits])
+# The orbit clip is NASA footage (id 30623 is NASA SVS's page for the station's 4K camera), fetched from archive.org.
 STOCK = [("water", 16478161, 18.0, 30.0, 0.2),            # rain on water, close up
          ("meadow", 15204084, 65.0, 69.0, 4.5, 0.9, False),     # out of the gorge: low and fast over green grass
          ("mist", 28701877, 69.0, 73.0, 0.8, 0.9, False),       # green mountains in cloud
-         ("peaks", 10976054, 73.0, 77.0, 10.0, 0.9, False)]     # snow on the peaks, where rivers start; then up to orbit
+         ("peaks", 10976054, 73.0, 79.0, 10.0, 0.9, False),     # snow on the peaks, where rivers start; then up to orbit
+         ("orbit", 30623, 79.0, 86.2, 3.0, 0.9, False, 450.0)]  # NASA, ISS 4K reel 1 (public domain): a real sunrise over the limb
 # Candidate water clips and how their drops land (for tools/stock_events.py): (Pexels id, in-point, mode)
 WATER_CANDIDATES = [(16392053, 4.0, "point"), (16478161, 0.2, "novel")]
 
@@ -69,11 +70,12 @@ PASS_SPEED = GORGE_SPEED                        # metres per second, relative to
 PASS_OFFSET = {"L": (-2.6, 0.0, 0.3), "R": (2.6, 0.0, 0.2), "UP": (0.0, 0.0, 2.6)}
 OPEN = (61.5, 64.0)                             # (unused while FULL_FRAME) the frame grows from 2.39:1 to 16:9
 SCOPE = 2.39
-# 65-77 s: valleys (stock aerials), the river winding through
-VALLEYS = (65.0, 77.0)
-# 77-87 s: orbit
+# 65-79 s: valleys (stock aerials), the river winding through
+VALLEYS = (65.0, 79.0)
+# 79-86.2 s: orbit, real footage: the sun breaks over the Earth's edge at 82 s; it fades out as the sun flares
+ORBIT = (79.0, 86.2)
 SUN_CREST = 82.0
-FADE_OUT = (86.0, 87.0)
+FADE_OUT = (85.7, 86.2)
 SILENCE = (87.0, 90.0)                          # digital zero; from 88.5 s the drop is seen falling in silence
 # 88.5-102 s: the landing. The drop hits the glass, four rings spread (a solo thump each), the fifth bursts.
 HIT = 90.0

@@ -16,3 +16,4 @@ __pycache__/
 # mkdocs build output
 site/
 film2/stock-events/
+film2/sound/thunder/

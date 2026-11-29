@@ -159,35 +159,99 @@ def s_rain():
 
 
 # ------------------------------------------------------------------ 30-42 s: storm
-def thunder(b, t0, az, el):
+def thunder_synth(b, t0, az, el):
+    """Fallback only (no recordings on disk): the old synthesised strike."""
     crack = filt(noise(0.35), "high", 900, 2) * expdecay(int(0.35 * FS), 0.05)
     crack += 0.6 * filt(noise(0.35), "bandpass", [200, 1600], 2) * expdecay(int(0.35 * FS), 0.12)
     place(b, crack, t0 + 0.02, lambda t: T.polar(az, el, 3.0), 1.2)
-    # the roll: rumbling noise that travels from the strike over the ceiling towards the back
     d = 5.5
     n = int(d * FS)
     am = filt(np.abs(noise(d)), "low", 6, 2)
     am = am / am.max()
     roll = filt(noise(d), "low", 380, 3) * am * env(n, 0.15, 2.5) * expdecay(n, 2.2) * 2.2
     target = 180 if az >= 0 else -180
+    place(b, roll, t0 + 0.12, lambda t: T.polar(az + (target - az) * min(1.0, (t - t0) / d) * 0.8, el, 3.0), 1.0, spread=40)
+    lfe(b, filt(noise(d), "bandpass", [46, 58], 2) * am * expdecay(n, 1.6) * 4.0, t0 + 0.1, 1.0)
+
+
+def load_recording(path):
+    """Decode a recording to stereo float at the film's rate."""
+    import subprocess
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "2", "-ar", str(FS), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).reshape(-1, 2).astype(np.float64)
+
+
+def onset(x):
+    """Where the first clap starts: the first 5 ms block within 26 dB of the loudest, backed up to where it left the floor."""
+    m = x.mean(1)
+    blk = int(0.005 * FS)
+    e = np.sqrt(np.convolve(m ** 2, np.ones(blk) / blk, "same"))
+    first = int(np.argmax(e > e.max() * 0.05))
+    floor = np.median(e[:max(first, blk)]) * 2 + 1e-9
+    i = first
+    while i > 0 and e[i] > floor and first - i < int(0.25 * FS):
+        i -= blk // 2
+    return max(0, i)
+
+
+def thunder_real(b, t0, az, el, x, gain):
+    """A recorded strike, placed in the room. The crack (up to just past the loudest clap) comes from where the bolt
+    hit; the rumble that follows rolls from there over the ceiling towards the back, wide (the recording's own
+    left-right difference goes to the sides and heights), and its weight goes to the LFE."""
+    i = onset(x)
+    x = x[max(0, i - int(0.03 * FS)):]
+    x = x * env(len(x), 0.02, 0.4)[:, None]
+    w4 = int(0.4 * FS)
+    mom = np.sqrt(np.convolve(x[:int(3 * FS)].mean(1) ** 2, np.ones(w4) / w4, "valid")).max()   # loudest 0.4 s
+    x = x / (mom + 1e-9) * 0.08 * gain
+    mid, side = x.mean(1), (x[:, 0] - x[:, 1]) / 2
+    t1 = t0 + 0.02 - 0.03                       # the sound leaves the floor 20 ms after the flash
+    blk = int(0.005 * FS)
+    e = np.sqrt(np.convolve(mid[:int(3 * FS)] ** 2, np.ones(blk) / blk, "same"))
+    nc, xf = min(int(1.8 * FS), int(np.argmax(e)) + int(0.35 * FS)), int(0.2 * FS)   # the crack: up to just past the loudest clap
+    fade_out = np.ones(nc); fade_out[-xf:] = np.linspace(1, 0, xf)
+    crack = mid[:nc] * fade_out
+    place(b, crack, t1, lambda t: T.polar(az, el, 3.0), 1.3, spread=12)
+    body = mid.copy(); body[:nc - xf] = 0; body[nc - xf:nc] *= np.linspace(0, 1, xf)
+    d = len(body) / FS
+    target = 180 if az >= 0 else -180
 
     def path(t):
-        k = min(1.0, (t - t0) / d)
-        return T.polar(az + (target - az) * k * 0.8, el + (75 - el) * np.sin(np.pi * min(k, 1.0)) * 0.6, 3.0)
+        k = min(1.0, max(0.0, (t - t1) / min(d, 8.0)))
+        return T.polar(az + (target - az) * k * 0.7, el + (75 - el) * np.sin(np.pi * k) * 0.5, 3.0)
 
-    place(b, roll, t0 + 0.12, path, 1.0, spread=40)
-    lfe(b, filt(noise(d), "bandpass", [46, 58], 2) * am * expdecay(n, 1.6) * 4.0, t0 + 0.1, 1.0)
+    place(b, body, t1, path, 1.0, spread=45)
+    w = side * np.r_[np.zeros(nc - xf), np.linspace(0, 1, xf), np.ones(len(side) - nc)][:len(side)]
+    lag = int(0.011 * FS)
+    direct(b, w, t1, ["SL", "TFL"], 0.55)
+    direct(b, -np.r_[np.zeros(lag), w[:-lag]], t1, ["SR", "TFR"], 0.55)
+    lfe(b, filt(mid, "low", 120, 4), t1, 1.2)
+
+
+def thunder(b, t0, az, el, k=None):
+    import json, os
+    here = os.path.dirname(os.path.abspath(__file__))
+    spec = json.load(open(os.path.join(here, "thunder.json")))
+    s = spec["strikes"][k] if k is not None and k < len(spec["strikes"]) else None
+    path = os.path.join(here, "..", "..", spec["dir"], s["id"] + ".mp3") if s else ""
+    if s and os.path.exists(path):
+        print("storm: strike at %.1f s from recording %s (%s)" % (t0, s["id"], s["author"]))
+        thunder_real(b, t0, az, el, load_recording(path), s["gain"])
+    else:
+        print("storm: strike at %.1f s SYNTHESISED (no recording at %s; run tools/fetch_thunder.py)" % (t0, path))
+        thunder_synth(b, t0, az, el)
 
 
 def s_storm():
     b = bus()
-    for t0, az, el in T.STRIKES:
-        thunder(b, t0, az, el)
-    # wind under it all
+    for k, (t0, az, el) in enumerate(T.STRIKES):
+        thunder(b, t0, az, el, k)
+    # wind under it all: a bed, well under the thunder (it was 9 dB over the loudest clap and buried the strikes)
     d = T.CUT_TO_BLACK - 29.0
     for nm in ["FL", "FR", "SL", "SR", "TFL", "TFR"]:
         x = filt(pink(d), "bandpass", [120, 900], 2) * filt(np.abs(noise(d)), "low", 0.4, 1) * 3
-        direct(b, x * env(len(x), 3.0, 0.01), 29.0, [nm], 0.25)
+        direct(b, x * env(len(x), 3.0, 0.01), 29.0, [nm], 0.015)
     return b
 
 
@@ -307,10 +371,10 @@ def s_valleys():
     return b
 
 
-# ------------------------------------------------------------------ 77-87 s: orbit
+# ------------------------------------------------------------------ 79-86.2 s: orbit (real footage)
 def s_orbit():
     b = bus()
-    t0, t1 = T.SCENES["earth"][0], T.FADE_OUT[1]
+    t0, t1 = T.ORBIT[0], T.FADE_OUT[1]
     pad(b, t0, t1 - t0, [73.42, 110.0, 146.83, 220.0, 277.18], ["TFL", "TFR", "SL", "SR", "FL", "FR"], 0.3, 2.5, 1.0, 1800)
     for k, f in enumerate([1174.66, 1479.98, 1760.0, 2217.46]):
         x = bell(f, 4.5, 0.6)
@@ -416,8 +480,8 @@ def protect(x):
 # (function, window to measure, target short-term LUFS, LFE peak dBFS or None)
 PLAN = [(s_open, (2.5, 8.5), -44.0, None), (s_echo, (8.0, 18.0), -29.0, None), (s_water, (18.0, 24.0), -28.0, None),
         (s_rain, (23.0, 36.0), -25.0, None),
-        (s_storm, (30.0, 42.0), -19.0, -9.0), (s_drop, (45.5, 50.0), -27.0, -10.0), (s_gorge, (50.0, 65.0), -19.0, -8.0),
-        (s_valleys, (65.0, 77.0), -26.0, None), (s_orbit, (77.0, 87.0), -30.0, None), (s_landing, (89.9, 102.0), -12.0, -6.0),
+        (s_storm, (30.0, 42.0), -16.0, -8.0), (s_drop, (45.5, 50.0), -27.0, -10.0), (s_gorge, (50.0, 65.0), -19.0, -8.0),
+        (s_valleys, (65.0, 79.0), -26.0, None), (s_orbit, (79.0, 86.2), -30.0, None), (s_landing, (89.9, 102.0), -12.0, -6.0),
         (s_title, (102.0, 110.0), -25.0, -20.0),
         (s_ticks, None, None, None)]
 
@@ -454,7 +518,7 @@ if __name__ == "__main__":
     for r in report:
         print("%-9s target %6s LUFS  gain %+6.1f dB" % (r[0], "fixed" if r[1] is None else "%.1f" % r[1], r[2]))
     for name, (a, c) in [("open", (2.5, 8.5)), ("echo", (8, 18)), ("water", (18, 24)), ("rain", (23, 30)), ("storm", (30, 42)), ("drop", (45.5, 50)),
-                         ("gorge", (50, 65)), ("valleys", (65, 77)), ("orbit", (77, 87)), ("rings", (90.5, 93.9)),
+                         ("gorge", (50, 65)), ("valleys", (65, 79)), ("orbit", (79, 86.2)), ("rings", (90.5, 93.9)),
                          ("burst", (94, 102)), ("title", (102, 110))]:
         print("%-7s short-term max %6.1f LUFS" % (name, short_term_max(mix, a, c)))
     print("true peak %.2f dBTP, LFE peak %.1f dBFS" % (true_peak_db(mix), 20 * np.log10(np.max(np.abs(mix[:, LFE])) + 1e-12)))

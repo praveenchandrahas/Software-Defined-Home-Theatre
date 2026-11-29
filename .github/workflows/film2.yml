@@ -100,7 +100,9 @@ jobs:
         with:
           name: stock-events
           path: film2/stock-events
-      - run: pip install -q numpy scipy dawdreamer
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg && pip install -q numpy scipy dawdreamer
+      - name: Fetch the thunder recordings (CC0, Freesound)
+        run: python3 film2/tools/fetch_thunder.py
       - run: python3 film2/sound/mix.py mix.wav | tee mix-report.txt
       - uses: actions/upload-artifact@v4
         with:
