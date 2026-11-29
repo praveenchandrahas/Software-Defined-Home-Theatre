@@ -1,6 +1,6 @@
 {
-  "milestone": "M1.6",
-  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.6: the opening black cut from 8 s to 5 s (everything after it 3 s earlier; 109 s); no rendering, only the mix and assembly.",
+  "milestone": "M1.7",
+  "note": "Changing this file starts a run on CI. render: scenes to render now; the others come from the reuse_run runs (later ones win). M1.7: the new Wavefront title (the droplets gather into a point, a line of light, the name), with its music.",
   "res": "640x360",
   "samples": {
     "eevee": 16,
@@ -17,5 +17,7 @@
     "46228143956",
     "46250970882"
   ],
-  "render": []
+  "render": [
+    "title"
+  ]
 }

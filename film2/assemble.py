@@ -96,7 +96,7 @@ def main():
             sys.exit("missing stock clip %s" % p)
     meta = os.path.join(os.path.dirname(os.path.abspath(a.out)) or ".", "chapters.txt")
     with open(meta, "w") as f:
-        f.write(";FFMETADATA1\ntitle=SDHT film II: One Drop (one-shot draft)\n")
+        f.write(";FFMETADATA1\ntitle=Wavefront film II: One Drop (one-shot draft)\n")
         for i, (t0, title) in enumerate(CHAPTERS):
             t1 = CHAPTERS[i + 1][0] if i + 1 < len(CHAPTERS) else T.DUR
             f.write("[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n" % (t0 * 1000, t1 * 1000, title))

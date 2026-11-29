@@ -449,12 +449,46 @@ def s_landing():
 
 # ------------------------------------------------------------------ 102-112 s: title
 def s_title():
+    """The title: the droplets are drawn in (a sub swell and a shimmer that closes from all round to the centre);
+    the point is born with the drop's plink; a held breath; a chord opens outward with the line, under a three-note
+    figure in the heights; WAVEFRONT lands on a deep thump and a wide chord (D major, every speaker); the tagline gets
+    one high bell; it all draws back in with the line and goes out with the point."""
     b = bus()
-    t0 = T.TITLE_IN[0] - 1.0
-    d = T.LIGHT_OUT - t0
-    pad(b, t0, d, [110.0, 164.81, 220.0, 277.18, 329.63, 440.0], ["FL", "FR", "C", "SL", "SR", "TFL", "TFR"], 0.2, 2.5, 0.02, 3200, 0.4)
-    lfe(b, np.sin(2 * np.pi * 55 * tt(d)) * env(int(d * FS), 3.0, 0.02), t0, 0.25)
-    b[int(T.LIGHT_OUT * FS):] = 0                           # lights out: the sound goes with them
+    g0, pt = T.GATHER[0] - 0.6, T.POINT
+    # gathering: a slow sub swell in the clean band, and air that closes in from wide to the centre
+    d = pt - g0
+    swell = np.sin(2 * np.pi * np.cumsum(np.linspace(50.0, 54.0, int(d * FS))) / FS) * np.linspace(0, 1, int(d * FS)) ** 2.2
+    lfe(b, swell * env(len(swell), 0.3, 0.12), g0, 0.55)
+    for k, (az, el) in enumerate([(-110, 10), (110, 10), (-45, 60), (45, 60), (-30, 5), (30, 5)]):
+        wide = filt(pink(d), "bandpass", [3500, 9000], 2) * np.linspace(0.3, 1.0, int(d * FS)) * env(int(d * FS), 0.6, 0.15)
+        place(b, wide, g0, lambda t_, az=az, el=el: T.polar(az * (1 - min(1.0, (t_ - g0) / d)) ** 1.5, el * (1 - min(1.0, (t_ - g0) / d)), 2.4),
+              0.12, dist_gain=False)
+    # the point: the drop's plink, from the centre of the screen
+    place(b, motif(), pt, lambda _t: T.polar(0, 2, 2.4), 0.5, dist_gain=False)
+    # the line: a chord that opens outward as it stretches (front first, then sides and heights)
+    l0, l1 = T.LINE
+    end = T.COLLAPSE[1]
+    chord_lo = [73.42, 110.0, 146.83]
+    chord_hi = [220.0, 293.66, 369.99, 440.0, 554.37]
+    pad(b, l0, end - l0, chord_hi, ["C"], 0.06, 0.8, 0.5, 2600, 0.3)
+    pad(b, l0 + 0.5, end - l0 - 0.5, chord_hi, ["FL", "FR"], 0.06, 1.0, 0.5, 2600, 0.3)
+    pad(b, l1 - 0.3, end - l1 + 0.3, chord_hi + chord_lo, ["SL", "SR", "TFL", "TFR"], 0.05, 0.6, 0.5, 2200, 0.3)
+    # three notes in the heights, climbing to the name: the plink's pitch first
+    for tn, f, az, el in [(l0 + 0.3, 1760.0, -35, 55), (l0 + 0.75, 2217.46, 35, 55), (l1 - 0.2, 2637.02, 0, 70)]:
+        place(b, bell(f, 2.5, 2.2), tn, lambda _t, az=az, el=el: T.polar(az, el, 2.4), 0.09, dist_gain=False)
+    # the name: a deep thump (centre and LFE) and the full chord on every speaker
+    h = T.NAME_HIT
+    body = thump(88, 50, 2.6, 6, 1.3)
+    direct(b, filt(body, "low", 220, 2), h, ["C"], 0.55)
+    lfe(b, thump(80, 50, 2.2, 5, 1.2), h, 1.4)
+    pad(b, h, end - h, chord_lo + chord_hi, ["FL", "FR", "C", "SL", "SR", "TFL", "TFR"], 0.09, 0.04, 0.6, 3200, 0.45)
+    # the tagline: one soft, high bell from the right height
+    place(b, bell(3520.0, 2.0, 2.6), T.TAG_IN[0] + 0.2, lambda _t: T.polar(30, 50, 2.4), 0.08, dist_gain=False)
+    # drawing back in with the line, and out with the point
+    c0, c1 = T.COLLAPSE
+    n0, n1 = int(c0 * FS), int(c1 * FS)
+    fade = np.ones(len(b)); fade[n0:n1] = np.linspace(1.0, 0.0, n1 - n0) ** 1.5; fade[n1:] = 0.0
+    b *= fade[:, None]
     return b
 
 
@@ -486,7 +520,7 @@ PLAN = [(s_open, (2.0, 5.6), -38.0, None), (s_echo, (5.0, 15.0), -29.0, None),
         (s_rain, (20.0, 33.0), -25.0, None),
         (s_storm, (27.0, 39.0), -16.0, -8.0), (s_drop, (41.0, 45.0), -24.0, -10.0), (s_gorge, (43.6, 58.6), -19.0, -8.0),
         (s_valleys, (58.6, 76.2), -26.0, None), (s_orbit, (76.6, 84.0), -30.0, None), (s_landing, (86.9, 99.0), -12.0, -6.0),
-        (s_title, (99.0, 107.0), -25.0, -20.0),
+        (s_title, (101.6, 107.0), -20.0, -9.0),
         (s_ticks, None, None, None)]
 
 
@@ -507,7 +541,7 @@ def build():
     mix[:, LFE] = filt(mix[:, LFE], "high", SUB_FLOOR_HZ, 4)
     mix[:, LFE] *= 10 ** (-6 / 20) / np.max(np.abs(mix[:, LFE]))      # the filters took some level: back to -6 dBFS peak
     # digital zero where the film says so
-    for a, c in [(0.0, T.TICK_L - 0.01), T.SILENCE, (T.LIGHT_OUT, T.TICK_R - 0.01),
+    for a, c in [(0.0, T.TICK_L - 0.01), T.SILENCE, (T.COLLAPSE[1], T.TICK_R - 0.01),
                  (T.TICK_R + 0.2, T.DUR)]:
         mix[int(a * FS):int(c * FS)] = 0
     tp = true_peak_db(mix)
@@ -523,7 +557,7 @@ if __name__ == "__main__":
         print("%-9s target %6s LUFS  gain %+6.1f dB" % (r[0], "fixed" if r[1] is None else "%.1f" % r[1], r[2]))
     for name, (a, c) in [("open", (2.0, 5.6)), ("echo", (5.0, 15.0)), ("rise", (16.0, 27.0)), ("storm", (27.0, 38.0)), ("fall", (38.0, 44.0)),
                          ("gorge", (43.6, 58.6)), ("sea", (58.6, 76.2)), ("space", (76.6, 84.0)), ("rings", (87.5, 90.9)),
-                         ("burst", (91.0, 99.0)), ("title", (99.0, 107.0))]:
+                         ("burst", (91.0, 99.0)), ("title", (101.6, 107.7))]:
         print("%-7s short-term max %6.1f LUFS" % (name, short_term_max(mix, a, c)))
     print("true peak %.2f dBTP, LFE peak %.1f dBFS" % (true_peak_db(mix), 20 * np.log10(np.max(np.abs(mix[:, LFE])) + 1e-12)))
     write24(out, to_file_order(mix))
