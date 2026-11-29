@@ -68,6 +68,27 @@ Start with the volume below the usual setting. If `mpv-object-audio` does not pl
 
 With the test file, check: each named speaker is the one that sounds; `eq` shows the film profile; click and flash coincide (if sound is late, try `--audio-delay=-0.03`); the brightness steps stay distinct; the sub does not rattle; CamillaDSP reports no clipped samples.
 
+## Dolby Atmos version (for a soundbar or receiver)
+
+The film's own track is pre-panned to this room's 5.1.2. For other Atmos equipment, such as a Samsung HW-Q930F soundbar fed by a Fire TV Cube, `intro/aws_atmos.py` makes a Dolby Digital Plus track with Dolby Atmos (DD+ JOC) using AWS Elemental MediaConvert:
+
+1. `audio.py --atmos916` pans the same mix, with the same scene levels, to a standard 9.1.6 layout (L R C LFE Ls Rs Lrs Rrs Lw Rw Ltf Rtf Ltm Rtm Ltr Rtr): 16 mono 24-bit WAVs. A sound the score sends to one of this room's speakers is panned from that speaker's direction.
+2. The script uploads them to a private S3 bucket in your AWS account, runs a MediaConvert job (channel-based immersive input, DD+ JOC at 768 kb/s, no dynamic range compression), downloads the result and deletes the bucket.
+3. It writes `sdht-intro-atmos.mp4` (picture and Atmos, for a streaming box) and `sdht-intro-atmos.mkv` (picture, Atmos, and the room's 5.1.2 FLAC as a second track).
+
+What this is and is not: the Atmos stream is a real DD+ JOC encode made by Dolby's encoder inside MediaConvert, so Atmos equipment should identify and render it as Atmos. Its master is channel-based 9.1.6, not hand-placed objects; MediaConvert also takes object masters (ADM BWF, DAMF), which this film does not make yet. TrueHD with Atmos needs Dolby's own encoder (Windows or macOS) and is not attempted.
+
+Cost: MediaConvert bills per output minute; for 85 s of audio with the Dolby add-on, about US$0.02 at the published US East rates, if Atmos bills as "Dolby Audio" (the price page does not say). The script prints its estimate.
+
+Setup, once: an AWS account; an IAM user with an access key and the policies AWSElementalMediaConvertFullAccess, AmazonS3FullAccess and IAMFullAccess (IAM only to create the small role MediaConvert needs, `WavefrontMediaConvert`); the AWS CLI v2; `aws configure` with that key and a region (the script defaults to `ap-south-1`, Mumbai). Then, after `./build.sh`:
+
+```bash
+cd intro
+python3 aws_atmos.py          # --with-video if MediaConvert refuses an audio-only job; --keep to keep the bucket
+```
+
+**Status (2026-11-29): written and run against a stand-in for the AWS CLI; the job settings were checked against MediaConvert's API schema. Not yet run on AWS, and not yet played on the soundbar or the rig.**
+
 ## Measured on the built files
 
 These are measurements of the files, not of sound or light in the room.

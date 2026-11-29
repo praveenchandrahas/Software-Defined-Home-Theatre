@@ -8,10 +8,46 @@ from vbap import Vbap
 
 FS = S.FS
 N = int(S.OLD_DUR * FS)                     # the scenes are built on the first 60 s cut; the clips are spliced in after
-NAMES = S.VBAP_ORDER + ["LFE"]
-IDX = {n: i for i, n in enumerate(NAMES)}
-vb = Vbap(np.array([S.SPEAKERS[n] for n in S.VBAP_ORDER]))
 rng = np.random.default_rng(5)
+
+# Two speaker layouts. "rig": the room's own 5.1.2, as measured (the film's normal track). "916": a standard Dolby
+# 9.1.6 layout, the channel-based input for a Dolby Atmos (DD+ JOC) encode. In "916" the scenes' sounds are panned to
+# those 15 speakers instead, and a sound the score sends straight to one of the room's speakers is panned from that
+# speaker's direction, so every sound keeps its place.
+ATMOS916 = [("L", -30, 0), ("R", 30, 0), ("C", 0, 0), ("Ls", -100, 0), ("Rs", 100, 0), ("Lrs", -145, 0), ("Rrs", 145, 0),
+            ("Lw", -60, 0), ("Rw", 60, 0), ("Ltf", -45, 45), ("Rtf", 45, 45), ("Ltm", -90, 60), ("Rtm", 90, 60),
+            ("Ltr", -135, 45), ("Rtr", 135, 45)]
+ATMOS916_FILE = ["L", "R", "C", "LFE", "Ls", "Rs", "Lrs", "Rrs", "Lw", "Rw", "Ltf", "Rtf", "Ltm", "Rtm", "Ltr", "Rtr"]
+
+
+def configure(layout):
+    """Set the speaker layout everything below pans to."""
+    global LAYOUT, NAMES, IDX, vb, NSPK, NCH, DIRECT, WEIGHT
+    LAYOUT = layout
+    if layout == "rig":
+        spk = [(n, S.SPEAKERS[n]) for n in S.VBAP_ORDER]
+    else:
+        spk = [(n, S.polar(az, el, 1.0)) for n, az, el in ATMOS916]
+    NAMES = [n for n, _ in spk] + ["LFE"]
+    IDX = {n: i for i, n in enumerate(NAMES)}
+    vb = Vbap(np.array([d for _, d in spk]))
+    NSPK, NCH = len(spk), len(spk) + 1
+    # the score names the room's speakers; on another layout each becomes a gain vector from its direction
+    DIRECT = {n: vb.gains(np.array(S.SPEAKERS[n])) for n in S.VBAP_ORDER} if layout != "rig" else None
+    w = []
+    for n, d in spk:                                 # BS.1770: 1.41 for channels to the side (60-120 degrees), 0 for LFE
+        az = abs(np.degrees(np.arctan2(d[0], d[1])))
+        w.append(1.41 if 60 <= az <= 120 and d[2] < 0.5 else 1.0)
+    WEIGHT = np.array(w + [0.0])
+    if layout == "rig":                              # the room's surrounds count as side channels, as before
+        WEIGHT = np.array([1, 1, 1, 1, 1, 1.41, 1.41, 0.0])
+
+
+configure("rig")
+
+
+def bus(n):
+    return np.zeros((n, NCH))
 
 
 def tt(d):
@@ -49,7 +85,7 @@ def place(bus, mono, t0, posfn, gain=1.0, spread=0.0, block=512):
     for a, b in zip(edges[:-1], edges[1:]):
         cur = g_at(b)
         ramp = np.linspace(0, 1, b - a, endpoint=False)[:, None]
-        bus[i0 + a:i0 + b, :7] += gain * mono[a:b, None] * (prev * (1 - ramp) + cur * ramp)
+        bus[i0 + a:i0 + b, :NSPK] += gain * mono[a:b, None] * (prev * (1 - ramp) + cur * ramp)
         prev = cur
 
 
@@ -57,7 +93,10 @@ def direct(bus, mono, t0, names, gain=1.0):
     i0 = int(t0 * FS)
     n = min(len(mono), len(bus) - i0)
     for nm in names:
-        bus[i0:i0 + n, IDX[nm]] += gain * mono[:n]
+        if DIRECT is None or nm == "LFE":
+            bus[i0:i0 + n, IDX[nm]] += gain * mono[:n]
+        else:
+            bus[i0:i0 + n, :NSPK] += gain * mono[:n, None] * DIRECT[nm][None, :]
 
 
 def static(p):
@@ -87,7 +126,7 @@ def pad(bus, t0, d, freqs, names, gain, a=2.0, r=2.0, lp=2500):
 
 # ---------------------------------------------------------------- scenes, each on its own bus so its loudness can be set
 def scene_open():
-    b = np.zeros((N, 8))
+    b = bus(N)
     for t0, f, g in [(0.6, 523.25, .8), (2.1, 783.99, .5), (3.4, 659.25, .6), (4.7, 1046.5, .35), (5.6, 587.33, .4)]:
         direct(b, bell(f, 2.6), t0, ["C"], g)
     air = filt(noise(7.0), "bandpass", [600, 3000], 2) * env(int(7 * FS), 3.0, 1.0)
@@ -96,7 +135,7 @@ def scene_open():
 
 
 def scene_orbit():
-    b = np.zeros((N, 8))
+    b = bus(N)
     notes = [261.63, 329.63, 392.0, 493.88, 587.33, 739.99, 880.0, 1174.66]
     d = 10.8
     t = tt(d)
@@ -115,7 +154,7 @@ def scene_orbit():
 
 
 def scene_rain():
-    b = np.zeros((N, 8))
+    b = bus(N)
     # a rise from the screen to the ceiling
     d = 3.0
     t = tt(d)
@@ -139,7 +178,7 @@ def scene_rain():
 
 def scene_frame():
     """The swell under the opening frame: air spreading to every speaker and a low rise in the sub."""
-    b = np.zeros((N, 8))
+    b = bus(N)
     t0, t1 = S.OPEN
     d = t1 - t0 + 1.2
     t = tt(d)
@@ -153,7 +192,7 @@ def scene_frame():
 
 
 def scene_gamut():
-    b = np.zeros((N, 8))
+    b = bus(N)
     for t0, f, names in zip(S.GAMUT_T, [392.0, 493.88, 587.33], [["FL"], ["TFL", "TFR"], ["FR"]]):
         direct(b, bell(f, 3.2, 1.2), t0, names, 0.45 if len(names) == 1 else 0.3)
     for f in [783.99, 987.77, 1174.66]:                  # all three together: white
@@ -164,7 +203,7 @@ def scene_gamut():
 
 def scene_hdr():
     """One tone per patch, each higher and louder than the last."""
-    b = np.zeros((N, 8))
+    b = bus(N)
     for k, (t0, f) in enumerate(zip(S.HDR_T, [293.66, 369.99, 440.0, 587.33, 880.0])):
         direct(b, bell(f, 1.8, 2.2), t0, [["FL"], ["C"], ["FR"], ["SR"], ["TFL", "TFR"]][k][0:2], 0.18 + 0.1 * k)
     pad(b, 35.0, 5.0, [73.42, 110.0, 220.0], ["FL", "FR", "SL", "SR"], 0.16, 1.0, 1.0, 1200)
@@ -179,7 +218,7 @@ def thump(f_hi, f_lo, d, sweep_rate, decay):
 
 def scene_hit():
     """Returns (sound for the satellites and heights, LFE) in one bus; the LFE is level-set separately."""
-    b = np.zeros((N, 8))
+    b = bus(N)
     d = 2.1
     t = tt(d)
     rush = filt(noise(d), "bandpass", [180, 4000], 2) * (t / d) ** 2.2
@@ -203,7 +242,7 @@ def scene_hit():
 
 
 def scene_title():
-    b = np.zeros((N, 8))
+    b = bus(N)
     pad(b, 51.6, 7.4, [146.83, 220.0, 293.66, 440.0], ["FL", "FR", "SL", "SR", "TFL", "TFR"], 0.18, 1.2, 4.0, 2400)
     for t0, f in [(52.6, 587.33), (53.1, 880.0), (53.6, 1174.66)]:
         direct(b, bell(f, 3.4, 1.2), t0, ["C"], 0.45)
@@ -215,7 +254,7 @@ def scene_title():
 def clip_colour(d=8.0):
     """The triangle bursts open: a bright chord opens out to every speaker, sparks of bells all round; while the colours
     turn, a slow arpeggio circles the room with them; then everything draws back in."""
-    b = np.zeros((int(d * FS), 8))
+    b = bus(int(d * FS))
     t = tt(1.4)
     whoosh = filt(noise(1.4), "bandpass", [1500, 9000], 2) * np.sin(np.pi * t / 1.4) ** 2
     place(b, whoosh, 0.3, lambda u: S.polar(-40 + 80 * S.smooth(0.3, 1.7, u), 15 + 40 * S.smooth(0.3, 1.7, u), 2.4), 0.05, 0.4)
@@ -241,7 +280,7 @@ def clip_colour(d=8.0):
 
 def clip_shadow(d=7.0):
     """Quiet: one soft note as each square appears, rising."""
-    b = np.zeros((int(d * FS), 8))
+    b = bus(int(d * FS))
     for k, t0 in enumerate(S.SHADOW_T):
         direct(b, bell([392.0, 440.0, 493.88, 587.33, 659.25, 783.99][k], 2.4, 1.4), t0, [["FL", "C", "FR"][k % 3]], 0.3)
     air = filt(noise(d), "bandpass", [500, 2500], 2) * env(int(d * FS), 1.0, 1.0)
@@ -252,7 +291,7 @@ def clip_shadow(d=7.0):
 def clip_sunset(d=10.0):
     """Waves round the seat and a warm chord, muffled while the picture is clipped, opening up as the line crosses
     (half open while the frame is split), and a tone that rides the line across the front."""
-    b = np.zeros((int(d * FS), 8))
+    b = bus(int(d * FS))
     n = int(d * FS)
     now = np.arange(n) / FS
     wipe = S.sunset_wipe(now)
@@ -278,7 +317,6 @@ def clip_sunset(d=10.0):
 # ---------------------------------------------------------------- loudness (BS.1770 K-weighting), heights weighted 1.0
 KB1 = [1.53512485958697, -2.69169618940638, 1.19839281085285]; KA1 = [1.0, -1.69065929318241, 0.73248077421585]
 KB2 = [1.0, -2.0, 1.0]; KA2 = [1.0, -1.99004745483398, 0.99007225036621]
-WEIGHT = np.array([1, 1, 1, 1, 1, 1.41, 1.41, 0.0])
 
 
 def short_term_max(x, t0, t1):
@@ -334,7 +372,7 @@ XF = 0.25                                            # crossfade at each splice,
 
 def splice(old, clips):
     """Cut the clips into the first cut's mix at the splice points (score.SPLICES), crossfading XF at each join."""
-    out = np.zeros((int(round(S.DUR * FS)), 8))
+    out = np.zeros((int(round(S.DUR * FS)), old.shape[1]))
     xf = int(XF * FS)
     up = np.sin(np.linspace(0, np.pi / 2, xf))[:, None] ** 2
     cuts = [(a, start) for (a, _, _, _), (start, _, _) in zip(S.SPLICES, S.clip_spans())]
@@ -359,20 +397,25 @@ def splice(old, clips):
     return out
 
 
-def build(voice="vo"):
+def build(voice="vo", gains=None):
+    """The whole mix on the current layout. gains: the scene and film gains of an earlier build (another layout),
+    used instead of measuring, so that both layouts carry the same balance."""
+    used = {}
     # (scene, window used to measure it, target short-term loudness in LUFS, LFE peak in dBFS or None)
     plan = [(scene_open, (0, 7), -33.0, None), (scene_orbit, (8, 16), -23.0, None), (scene_frame, (16, 19.6), -23.0, -17.0),
             (scene_rain, (19, 27), -27.0, None), (scene_gamut, (28, 35), -28.0, None), (scene_hdr, (35, 39.2), -27.0, None),
             (scene_hit, (44.5, 50), -14.0, -9.0), (scene_title, (52, 58), -24.0, None)]
-    mix = np.zeros((N, 8))
+    mix = np.zeros((N, NCH))
     report = []
     for fn, (a, b), target, lfe_peak in plan:
         bus = fn()
-        lfe = bus[:, 7].copy(); bus[:, 7] = 0
-        g = 10 ** ((target - short_term_max(bus, a, b)) / 20)
+        L = IDX["LFE"]
+        lfe = bus[:, L].copy(); bus[:, L] = 0
+        g = gains[fn.__name__] if gains else 10 ** ((target - short_term_max(bus, a, b)) / 20)
+        used[fn.__name__] = g
         bus *= g
         if lfe_peak is not None:                     # LFE set by peak: it does not count towards loudness
-            bus[:, 7] = filt(lfe * (10 ** (lfe_peak / 20) / np.max(np.abs(lfe))), "high", 30, 4)
+            bus[:, L] = filt(lfe * (10 ** (lfe_peak / 20) / np.max(np.abs(lfe))), "high", 30, 4)
         mix += bus
         report.append((fn.__name__, target, round(20 * np.log10(g), 1)))
     # true silence before the fly-over: everything earlier fades by 40.0, the hit scene starts at 43.0
@@ -383,7 +426,8 @@ def build(voice="vo"):
     clips = {}
     for name, (fn, target) in CLIPS.items():
         bus = fn()
-        g = 10 ** ((target - short_term_max(bus, 0, len(bus) / FS)) / 20)
+        g = gains[fn.__name__] if gains else 10 ** ((target - short_term_max(bus, 0, len(bus) / FS)) / 20)
+        used[fn.__name__] = g
         clips[name] = bus * g
         report.append((fn.__name__, target, round(20 * np.log10(g), 1)))
     mix = splice(mix, clips)
@@ -393,14 +437,38 @@ def build(voice="vo"):
         mix[:, IDX["C"]] += v
     mix[-int(0.4 * FS):] *= np.linspace(1, 0, int(0.4 * FS))[:, None]
     tp = true_peak_db(mix)
-    if tp > -3.0:                                    # one gain for the whole film, no limiter
-        mix *= 10 ** ((-3.0 - tp) / 20)
-    return mix, report
+    film = gains["film"] if gains else (10 ** ((-3.0 - tp) / 20) if tp > -3.0 else 1.0)   # one gain for the whole film, no limiter
+    if tp + 20 * np.log10(film) > -3.0:              # never over -3 dBTP on this layout either
+        film = 10 ** ((-3.0 - tp) / 20)
+    mix *= film
+    used["film"] = film
+    return mix, report, used
+
+
+def write_atmos916(folder, voice="vo"):
+    """The channel-based 9.1.6 master for a Dolby Atmos encode: 16 mono 24-bit WAVs in MediaConvert's order
+    (L R C LFE Ls Rs Lrs Rrs Lw Rw Ltf Rtf Ltm Rtm Ltr Rtr), balanced exactly as the room's own mix."""
+    import os
+    configure("rig")
+    _, _, gains = build(voice)
+    configure("916")
+    mix, report, used = build(voice, gains)
+    os.makedirs(folder, exist_ok=True)
+    for k, name in enumerate(ATMOS916_FILE):
+        write24(os.path.join(folder, "%02d-%s.wav" % (k + 1, name)), mix[:, [IDX[name]]])
+    write24(os.path.join(folder, "all-16ch.wav"), mix[:, [IDX[n] for n in ATMOS916_FILE]])
+    print("9.1.6 master in %s: true peak %.2f dBTP, film gain %+.1f dB (room mix %+.1f dB)"
+          % (folder, true_peak_db(mix), 20 * np.log10(used["film"]), 20 * np.log10(gains["film"])))
+    print("peak per channel (dBFS):", {n: round(float(20 * np.log10(np.max(np.abs(mix[:, IDX[n]])) + 1e-12)), 1) for n in ATMOS916_FILE})
+    return mix
 
 
 if __name__ == "__main__":
     voice = sys.argv[2] if len(sys.argv) > 2 else "vo"      # "" for a track without the voice
-    mix, report = build(voice)
+    if sys.argv[1] == "--atmos916":                 # audio.py --atmos916 FOLDER [voice folder]
+        write_atmos916(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "vo")
+        sys.exit()
+    mix, report, _ = build(voice)
     write24(sys.argv[1], to_file_order(mix))
     for r in report:
         print("scene %-14s target %5.1f LUFS, gain %+.1f dB" % r)
