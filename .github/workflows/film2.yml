@@ -26,11 +26,13 @@ jobs:
       - id: p
         run: |
           m=$(python3 film2/plan.py film2/render.json)
-          echo "matrix=$m" >> "$GITHUB_OUTPUT"
-          echo "jobs=$(echo "$m" | jq '.include | length')" >> "$GITHUB_OUTPUT"
-          echo "reuse=$(jq -r '(.reuse_run // []) | if type == "array" then join(" ") else . end' film2/render.json)" >> "$GITHUB_OUTPUT"
-          echo "rendered=$(jq -r '(.render // []) | join(" ")' film2/render.json)" >> "$GITHUB_OUTPUT"
-          echo "name=sdht-film2-$(jq -r '.milestone' film2/render.json | tr 'A-Z.' 'a-z-')" >> "$GITHUB_OUTPUT"
+          {
+            echo "matrix=$m"
+            echo "jobs=$(echo "$m" | jq '.include | length')"
+            echo "reuse=$(jq -r '(.reuse_run // []) | if type == "array" then join(" ") else . end' film2/render.json)"
+            echo "rendered=$(jq -r '(.render // []) | join(" ")' film2/render.json)"
+            echo "name=sdht-film2-$(jq -r '.milestone' film2/render.json | tr 'A-Z.' 'a-z-')"
+          } >> "$GITHUB_OUTPUT"
   render:
     needs: plan
     if: needs.plan.outputs.jobs != '0'
@@ -144,8 +146,8 @@ jobs:
             find "dl-$id" -name '*.exr' -exec cp -f {} frames/old/ \;
           done
           for s in $RENDERED; do rm -f frames/old/"${s}"_*.exr; done
-          echo "reused: $(ls frames/old | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"
-          echo "new:    $(ls frames/new 2>/dev/null | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"
+          echo "reused: $(find frames/old -name '*.exr' -printf '%f\n' | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"
+          echo "new:    $( (find frames/new -name '*.exr' -printf '%f\n' 2>/dev/null || true) | sed 's/_.*//' | sort | uniq -c | tr '\n' ' ')"
       - uses: actions/download-artifact@v4
         with:
           name: mix

@@ -20,9 +20,11 @@ jobs:
           for use in valleys lightning; do
             ids=$(python3 -c "import json; print(' '.join(str(c['id']) for c in json.load(open('film2/stock.json'))['clips'] if c['use']=='$use'))")
             echo "== $use: $ids"
-            python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only $ids || echo "some downloads failed (see above)"
-            clips=$(for i in $ids; do [ -f "stock/$i.mp4" ] && echo "stock/$i.mp4"; done)
-            python3 film2/tools/scout.py $clips --out scout --use "$use"
+            read -ra idl <<< "$ids"
+            python3 film2/tools/fetch_stock.py film2/stock.json --out stock --only "${idl[@]}" || echo "some downloads failed (see above)"
+            clips=()
+            for i in "${idl[@]}"; do [ -f "stock/$i.mp4" ] && clips+=("stock/$i.mp4"); done
+            python3 film2/tools/scout.py "${clips[@]}" --out scout --use "$use"
           done
           cp stock/report.json scout/fetch-report.json || true
       - uses: actions/upload-artifact@v4
