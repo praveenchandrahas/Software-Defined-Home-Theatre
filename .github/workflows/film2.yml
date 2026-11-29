@@ -4,7 +4,6 @@ name: film2
 # Runs only when film2/render.json changes, so ordinary commits do not start an hour or more of rendering.
 on:
   push:
-    branches: [film2]
     paths: ["film2/render.json"]
   workflow_dispatch: {}
 permissions:

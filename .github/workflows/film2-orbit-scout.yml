@@ -5,7 +5,6 @@ name: film2 orbit and thunder scout
 #  - the thunder: CC0 field recordings on Freesound, measured, with spectrograms.
 on:
   push:
-    branches: [film2]
     paths: [film2/tools/sheet.py, film2/tools/thunder_scout.py, .github/workflows/film2-orbit-scout.yml]
   workflow_dispatch:
 permissions:

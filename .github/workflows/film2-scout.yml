@@ -3,7 +3,6 @@ name: film2 stock scout
 # light, colour, movement and flash numbers, so a clip can be chosen by looking rather than guessing.
 on:
   push:
-    branches: [film2]
     paths: [film2/stock.json, film2/tools/scout.py, .github/workflows/film2-scout.yml]
   workflow_dispatch:
 permissions:

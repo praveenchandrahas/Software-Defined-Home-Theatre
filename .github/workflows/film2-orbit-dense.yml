@@ -3,7 +3,6 @@ name: film2 orbit dense look
 # shot cuts, and frames twice a second, for each candidate stretch.
 on:
   push:
-    branches: [film2]
     paths: [.github/workflows/film2-orbit-dense.yml]
   workflow_dispatch:
 permissions:
