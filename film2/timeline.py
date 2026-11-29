@@ -33,7 +33,7 @@ SCENES = {
     "sea": (58.2, 76.6, "cycles"),      # out of the gorge's haze onto the sea at sunset; up into the cloud layer (join in haze)
     "space": (76.2, 84.0, "cycles"),    # above the clouds to the edge of space; sunrise; the dive  (join in cloud)
     "landing": (85.5, 99.0, "eevee"),
-    "title": (99.0, 109.0, "eevee"),
+    "title": (98.4, 109.0, "cycles"),   # the droplets gather into a point, a line of light, the name (join: points on black)
 }
 # Stock: (name, Pexels id, film start, film end, in-point in the clip)
 # (name, Pexels id, film start, film end, in-point in the clip[, white in nits / 100, cool grade, highlight boost in nits])
@@ -91,9 +91,21 @@ HIT = 87.0
 RINGS = [88.0, 88.75, 89.5, 90.25]             # solo thumps: nothing else sounds
 BURST = 91.0
 THUMPS = RINGS + [BURST + 0.75 * k for k in range(8)]
-# 99-109 s: title
-TITLE_IN = (100.0, 102.5)
-LIGHT_OUT = 107.0
+# 98.4-109 s: the title. The last droplets are drawn into one point of light (the drop, home); a beat; the point
+# stretches into a horizon line (the colours of the Earth's edge at sunrise); WAVEFRONT rises out of the line on a deep
+# thump and a wide chord; the subtitle, then the tagline; the line draws back into the point and goes out.
+BRAND = "WAVEFRONT"
+SUBTITLE = "A SOFTWARE DEFINED HOME THEATRE"
+TAGLINE = "Immerse your senses"
+GATHER = (99.4, 101.0)                          # the droplets are drawn in to the centre
+POINT = 101.0                                   # one point of light; the drop's plink; a held breath until the line
+LINE = (101.6, 103.0)                           # the point stretches into a line across the screen
+NAME = (102.8, 103.8)                           # the name rises out of the line
+NAME_HIT = 103.4                                # the thump and the chord
+SUB_IN = (104.4, 105.2)
+TAG_IN = (105.6, 106.4)
+LIGHT_OUT = 107.0                               # the line draws back into the point, which goes out
+COLLAPSE = (107.0, 107.7)
 TICK_R = 108.0
 
 
