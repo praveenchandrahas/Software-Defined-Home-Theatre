@@ -4,9 +4,15 @@ It resumes where it left off (frames already on disk are skipped), stops itself 
 scene is complete checks that every frame is there and writes SHA256SUMS and a DONE marker in that scene's folder, so
 the frames can be pulled home scene by scene while the next one renders. Progress goes to stdout and to status.json.
 
+With --drive (an rclone destination, e.g. film2drive:SDHT/film2-render) the machine backs itself up, so nobody needs to
+be connected: each scene is uploaded as soon as it is DONE, and everything so far every --sync-min minutes. At the end
+(or at the spending cap) it uploads the last frames and the logs, checks every file in Drive against the local copy
+(rclone check, MD5), and then stops its own Vast.ai instance, so the meter stops. Stopping, not destroying: the disk
+is kept (a few cents an hour) until the owner destroys the instance.
+
 usage (render-film.sh runs this for you, under nohup):
   python render_film.py --price 0.35 --spent 0.29 [--samples 192] [--cap 6.50] [--out /root/film2-render/frames]
-                        [--scenes sky,sea,...]
+                        [--scenes sky,sea,...] [--drive film2drive:SDHT/film2-render] [--sync-min 15] [--no-stop]
 """
 import argparse
 import hashlib
@@ -34,11 +40,17 @@ ap.add_argument("--res", default="1920x1080")
 ap.add_argument("--gpu", default="optix", choices=["optix", "cuda", "cpu"], help="cpu: for testing the script")
 ap.add_argument("--scenes", default=",".join(T.SCENES), help="comma-separated, in render order")
 ap.add_argument("--out", default="/root/film2-render/frames")
+ap.add_argument("--drive", default="", help="rclone destination to back the frames up to while rendering")
+ap.add_argument("--sync-min", type=float, default=15.0, help="minutes between backups of the scene in progress")
+ap.add_argument("--no-stop", action="store_true", help="do not stop this Vast.ai instance at the end")
 a = ap.parse_args()
 
 START = time.time() - a.setup_sec
+SYNC_LOCK = threading.Lock()
+SYNC_NOW = threading.Event()
+PROC_LOCK = threading.Lock()
 os.makedirs(a.out, exist_ok=True)
-state = {"scene": None, "done": {}, "frames_done": 0, "frames_total": 0, "last_s": None, "proc": None, "finished": False}
+state = {"scene": None, "done": {}, "frames_done": 0, "frames_total": 0, "last_s": None, "proc": None, "finished": False, "capped": False}
 FRAMES = {n: int(round((b - s) * T.FPS)) for n, (s, b, _) in T.SCENES.items()}
 order = [s for s in a.scenes.split(",") if s]
 for s in order:
@@ -59,6 +71,95 @@ def have(s):
     d = scene_dir(s)
     eng = T.SCENES[s][2]
     return sorted(f for f in os.listdir(d) if f.startswith("%s_%s_" % (s, eng)) and f.endswith(".exr")) if os.path.isdir(d) else []
+
+
+def sync(why):
+    """Upload everything new under --out to --drive (rclone copy skips what is already there unchanged)."""
+    if not a.drive:
+        return True
+    with SYNC_LOCK:
+        t = time.time()
+        r = subprocess.run(["rclone", "copy", a.out, a.drive, "--exclude", ".status.tmp", "--transfers", "8",
+                            "--checkers", "16", "--retries", "5", "--low-level-retries", "20", "--stats", "0",
+                            "--log-level", "ERROR"], capture_output=True, text=True)
+        main_log = os.path.join(os.path.dirname(a.out), "render.log")
+        if os.path.exists(main_log):
+            subprocess.run(["rclone", "copyto", main_log, a.drive + "/render.log"], capture_output=True)
+        ok = r.returncode == 0
+        print("  [drive] %s: %s in %.0f s%s" % (why, "uploaded" if ok else "UPLOAD FAILED", time.time() - t,
+                                               "" if ok else " - " + r.stderr.strip()[-300:]), flush=True)
+        return ok
+
+
+def verify_upload():
+    """Every local file is in Drive with the same MD5. Returns True when it all matches."""
+    if not a.drive:
+        return True
+    r = subprocess.run(["rclone", "check", a.out, a.drive, "--one-way", "--exclude", ".status.tmp",
+                        "--exclude", "status.json", "--log-level", "ERROR"], capture_output=True, text=True)
+    print("  [drive] check: %s" % ("every file in Drive matches (MD5)" if r.returncode == 0
+                                   else "MISMATCH - " + r.stderr.strip()[-500:]), flush=True)
+    return r.returncode == 0
+
+
+def uploader():
+    """Back up the scene in progress every --sync-min minutes, and at once when a scene is DONE."""
+    while not state["finished"]:
+        SYNC_NOW.wait(a.sync_min * 60)
+        SYNC_NOW.clear()
+        if not state["finished"]:
+            sync("backup during %s" % state["scene"])
+
+
+def vast_env(name):
+    """Vast.ai puts CONTAINER_ID and CONTAINER_API_KEY in the container's environment; an SSH session may not see
+    them, so fall back to PID 1's environment."""
+    if os.environ.get(name):
+        return os.environ[name]
+    try:
+        for kv in open("/proc/1/environ", "rb").read().split(b"\0"):
+            k, _, v = kv.decode(errors="replace").partition("=")
+            if k == name:
+                return v
+    except OSError:
+        pass
+    return ""
+
+
+def stop_instance(why):
+    """Stop this Vast.ai instance with its own per-instance key, so billing for the GPU ends."""
+    if a.no_stop:
+        print("-- not stopping the instance (--no-stop). DESTROY it in the Vast.ai console.", flush=True)
+        return
+    cid, key = vast_env("CONTAINER_ID"), vast_env("CONTAINER_API_KEY")
+    if not cid or not key:
+        print("!!! cannot stop the instance myself (no CONTAINER_ID / CONTAINER_API_KEY). Stop or destroy it in the"
+              " Vast.ai console: it is still billing.", flush=True)
+        return
+    print("-- %s: stopping this instance (%s) so the GPU stops billing" % (why, cid), flush=True)
+    write_status("stopping the instance: " + why)
+    sync("final status")
+    import urllib.request
+    req = urllib.request.Request("https://console.vast.ai/api/v0/instances/%s/" % cid, method="PUT",
+                                 data=json.dumps({"state": "stopped"}).encode(),
+                                 headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    try:
+        print("   Vast.ai answered: %s" % urllib.request.urlopen(req, timeout=30).read().decode()[:200], flush=True)
+    except Exception as e:
+        print("!!! the stop request failed (%s). Stop or destroy the instance in the Vast.ai console." % e, flush=True)
+
+
+def wrap_up(note):
+    """Last upload, the Drive check, the status, then stop the instance."""
+    write_status(note)
+    if a.drive:
+        ok = sync("final upload") and verify_upload()
+        if not ok:                                   # one more try before giving up on the check
+            ok = sync("final upload, second try") and verify_upload()
+        note += "; Drive backup %s" % ("complete and verified" if ok else "INCOMPLETE - see render.log")
+        write_status(note)
+        sync("final status")
+    stop_instance(note)
 
 
 def write_status(note=""):
@@ -82,9 +183,11 @@ def heartbeat():
         write_status()
         if total >= a.cap:
             print("\n!!! The film's spending has reached the cap of $%.2f. Stopping; frames so far are kept." % a.cap, flush=True)
-            write_status("stopped at the spending cap")
-            if state["proc"]:
-                state["proc"].kill()
+            with PROC_LOCK:
+                state["finished"] = state["capped"] = True
+                if state["proc"]:
+                    state["proc"].kill()
+            wrap_up("stopped at the spending cap")
             os._exit(3)
         time.sleep(30)
 
@@ -128,8 +231,11 @@ def render_scene(s, gpu):
         cmd += ["--gpu", gpu]
     print("\n-- %s (%s): %d frames, %d already on disk" % (s, eng, n, state["frames_done"]), flush=True)
     log = open(os.path.join(a.out, "%s.log" % s), "a")
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=FILM2)
-    state["proc"] = p
+    with PROC_LOCK:                              # never start Blender once the cap has tripped
+        if state["capped"]:
+            return -1
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=FILM2)
+        state["proc"] = p
     for line in p.stdout:
         log.write(line)
         if line.startswith("{") and '"seconds"' in line:
@@ -148,30 +254,41 @@ def main():
     print("== Film II final render: %s, %d Cycles / %d Eevee samples, $%.3f/hr, film so far $%.2f, cap $%.2f =="
           % (a.res, a.samples, a.eevee_samples, a.price, a.spent, a.cap), flush=True)
     threading.Thread(target=heartbeat, daemon=True).start()
+    if a.drive:
+        print("   backing up to %s every %g min and after each scene" % (a.drive, a.sync_min), flush=True)
+        threading.Thread(target=uploader, daemon=True).start()
     gpu = a.gpu
     for s in order:
+        while state["capped"]:                   # the heartbeat is wrapping up and will end the process
+            time.sleep(5)
         if os.path.exists(os.path.join(scene_dir(s), "DONE")):
             state["done"][s] = True
             print("-- %s: already DONE, skipped" % s, flush=True)
             continue
         for attempt in (1, 2):
+            if state["capped"]:
+                break
             code = render_scene(s, gpu)
             missing = finish_scene(s)
             if not missing:
                 state["done"][s] = True
                 print("-- %s: DONE (%d frames, checksums written)" % (s, FRAMES[s]), flush=True)
+                SYNC_NOW.set()
                 break
             print("!!! %s: Blender exited %d with %d frames missing (first: %s)%s"
                   % (s, code, len(missing), missing[:5], "; trying once more" if attempt == 1 else ""), flush=True)
             if attempt == 1 and gpu == "optix" and T.SCENES[s][2] == "cycles" and len(missing) == FRAMES[s]:
                 gpu = "cuda"                     # nothing rendered at all: OptiX itself may be the problem
                 print("    switching to CUDA", flush=True)
+    while state["capped"]:
+        time.sleep(5)
     state["finished"] = True
+    SYNC_NOW.set()
     left = [s for s in order if s not in state["done"]]
-    write_status("finished" if not left else "finished with scenes incomplete: " + ", ".join(left))
     here, total = money()
     print("\n== %s. This machine about $%.2f; film total about $%.2f ==" % (
         "All scenes DONE" if not left else "INCOMPLETE: " + ", ".join(left), here, total), flush=True)
+    wrap_up("finished" if not left else "finished with scenes incomplete: " + ", ".join(left))
     sys.exit(0 if not left else 1)
 
 

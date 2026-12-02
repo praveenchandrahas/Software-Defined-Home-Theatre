@@ -5,11 +5,14 @@
 #
 # usage, on the instance (Claude runs this over SSH):
 #   curl -fsSL https://raw.githubusercontent.com/praveenchandrahas/Software-Defined-Home-Theatre/REF/film2/cloud/render-film.sh \
-#     | bash -s -- --price 0.35 --spent 0.29 [--samples 192] [--ref main] [--booted-min 3]
+#     | bash -s -- --price 0.35 --spent 0.29 [--samples 192] [--ref main] [--booted-min 3] \
+#       [--drive film2drive:SDHT/film2-render]
+# --drive: back up to Google Drive while rendering, then stop this instance at the end (no one needs to stay connected).
+# It needs an rclone remote of that name in /root/.config/rclone/rclone.conf (copied over before this runs).
 # then: tail -f /root/film2-render/render.log      (or: cat /root/film2-render/frames/status.json)
 set -uo pipefail
 
-PRICE="" SPENT=0 SAMPLES=192 REF=main BOOTED=3 EXTRA=()
+PRICE="" SPENT=0 SAMPLES=192 REF=main BOOTED=3 DRIVE="" EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --price) PRICE="$2"; shift 2 ;;
@@ -18,6 +21,8 @@ while [ $# -gt 0 ]; do
     --ref) REF="$2"; shift 2 ;;
     --booted-min) BOOTED="$2"; shift 2 ;;
     --scenes) EXTRA+=(--scenes "$2"); shift 2 ;;
+    --drive) DRIVE="$2"; EXTRA+=(--drive "$2"); shift 2 ;;
+    --no-stop) EXTRA+=(--no-stop); shift ;;
     *) echo "unknown option: $1"; exit 2 ;;
   esac
 done
@@ -76,6 +81,21 @@ if [ ! -f "$FONTS/Inter-ExtraLight.otf" ]; then
     || { echo "!!! could not install the Inter font: the title would render in the wrong font. Stopping."; exit 1; }
 fi
 echo "   Inter font ok"
+
+if [ -n "$DRIVE" ]; then
+  step "Google Drive backup: rclone, and a test write to $DRIVE"
+  command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | $SUDO bash >"$WORK/rclone.log" 2>&1
+  rclone version | head -1 || { echo "!!! rclone did not install; see $WORK/rclone.log"; exit 1; }
+  rclone mkdir "$DRIVE" && echo "write test $(date -u)" | rclone rcat "$DRIVE/.write-test" \
+    && rclone deletefile "$DRIVE/.write-test" \
+    || { echo "!!! cannot write to $DRIVE: is the rclone remote in /root/.config/rclone/rclone.conf?"; exit 1; }
+  echo "   Drive ok: wrote and deleted a test file"
+  if tr '\0' '\n' < /proc/1/environ 2>/dev/null | grep -q '^CONTAINER_API_KEY=' || [ -n "${CONTAINER_API_KEY:-}" ]; then
+    echo "   this instance can stop itself at the end (CONTAINER_API_KEY present)"
+  else
+    echo "   !!! no CONTAINER_API_KEY: the instance will NOT stop itself; stop it in the Vast.ai console when done"
+  fi
+fi
 
 step "installing uv"
 command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh >"$WORK/uv.log" 2>&1
