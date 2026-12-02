@@ -53,6 +53,7 @@ def ok(r, what):
 ok(cu.cuInit(0), "init")
 dev = ctypes.c_int(); ok(cu.cuDeviceGet(ctypes.byref(dev), 0), "device")
 ctx = ctypes.c_void_p(); ok(cu.cuDevicePrimaryCtxRetain(ctypes.byref(ctx), dev), "context")   # what failed on 2026-12-02
+ok(cu.cuCtxSetCurrent(ctx), "make context current")
 mem = ctypes.c_void_p(); ok(cu.cuMemAlloc_v2(ctypes.byref(mem), ctypes.c_size_t(1 << 30)), "1 GB allocation")
 cu.cuMemFree_v2(mem); cu.cuDevicePrimaryCtxRelease(dev)
 print("   GPU ok: context and a 1 GB allocation work")
