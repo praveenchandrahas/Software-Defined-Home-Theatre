@@ -102,17 +102,16 @@ def rock_material():
     streak = N("ShaderNodeMix"); streak.data_type = "RGBA"; streak.blend_type = "MULTIPLY"
     L_(sr.outputs["Result"], streak.inputs["Factor"])
     L_(pale.outputs["Result"], streak.inputs["A"]); streak.inputs["B"].default_value = (0.35, 0.22, 0.16, 1)
-    # shadow in the hollows
-    ao = N("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 1.5
-    aom = N("ShaderNodeMix"); aom.data_type = "RGBA"; aom.blend_type = "MULTIPLY"; aom.inputs["Factor"].default_value = 0.55
-    L_(streak.outputs["Result"], aom.inputs["A"]); L_(ao.outputs["AO"], aom.inputs["B"])
+    # No Ambient Occlusion node for shadow in the hollows: the path tracing already shades them, and on NVIDIA/OptiX
+    # an AO (or Bevel) node switches every shader to Cycles' slower ray-tracing-in-shader kernel. It made this the
+    # one scene 8x slower than the rest on an RTX 4090 (2026-12-02); without it the frame changes by about 3% (CPU check).
     # wet at the bottom: darker and glossy within 2.5 m of the water
     mr = N("ShaderNodeMapRange"); L_(sep.outputs["Z"], mr.inputs["Value"])
     mr.inputs["From Min"].default_value = 0.2; mr.inputs["From Max"].default_value = 2.5
     mr.inputs["To Min"].default_value = 1.0; mr.inputs["To Max"].default_value = 0.0
     dark = N("ShaderNodeMix"); dark.data_type = "RGBA"; dark.blend_type = "MULTIPLY"
     L_(mr.outputs["Result"], dark.inputs["Factor"])
-    L_(aom.outputs["Result"], dark.inputs["A"]); dark.inputs["B"].default_value = (0.3, 0.22, 0.18, 1)
+    L_(streak.outputs["Result"], dark.inputs["A"]); dark.inputs["B"].default_value = (0.3, 0.22, 0.18, 1)
     L_(dark.outputs["Result"], p.inputs["Base Color"])
     rough = N("ShaderNodeMapRange"); L_(mr.outputs["Result"], rough.inputs["Value"])
     rough.inputs["To Min"].default_value = 0.82; rough.inputs["To Max"].default_value = 0.15
