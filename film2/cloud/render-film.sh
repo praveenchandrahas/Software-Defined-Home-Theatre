@@ -23,6 +23,7 @@ while [ $# -gt 0 ]; do
     --scenes) EXTRA+=(--scenes "$2"); shift 2 ;;
     --drive) DRIVE="$2"; EXTRA+=(--drive "$2"); shift 2 ;;
     --no-stop) EXTRA+=(--no-stop); shift ;;
+    --cap) EXTRA+=(--cap "$2"); shift 2 ;;     # stop spending at this many US$ (default 6.50, in render_film.py)
     *) echo "unknown option: $1"; exit 2 ;;
   esac
 done
