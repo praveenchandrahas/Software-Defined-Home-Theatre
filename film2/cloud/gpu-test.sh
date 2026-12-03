@@ -108,9 +108,35 @@ git fetch -q origin "$REF" 2>/dev/null; git checkout -q "$REF" || { echo "!!! no
 git log -1 --format='   commit %h  %s'
 cd film2 || exit 1
 
-step "installing Blender 5.3 as a Python module (about 400 MB)"
+step "making a Python 3.13 environment"
 uv venv -q -p 3.13 .venv >"$WORK/venv.log" 2>&1 || { echo "!!! could not make a Python 3.13 environment; see $WORK/venv.log"; exit 1; }
-uv pip install -q --python .venv/bin/python bpy==5.3.0 numpy OpenEXR >>"$WORK/venv.log" 2>&1 \
+
+# Blender is one 428 MB wheel. Fetch it with curl first, so the download is visible and a slow host is caught in
+# about 30 s (it gives up below 3 MB/s, where the download alone would take over 2.5 minutes) instead of at the
+# 8-minute setup limit. A test on 2026-12-02 lost 8 minutes on a host that was still downloading.
+BPY_WHL=bpy-5.3.0-cp313-cp313-manylinux_2_28_x86_64.whl
+BPY_URL=https://files.pythonhosted.org/packages/a1/15/b54ab677660ca4bf957de2787f6ea394d3e1f275bb3587accffefadb7fe8/$BPY_WHL
+BPY_SHA=5850cd39369e4cd8c67ed067d39ec1e57426103ddc709436e13209b56665c6a0
+step "downloading Blender 5.3 (428 MB)"
+if [ ! -f "$WORK/$BPY_WHL" ]; then
+  ( while [ -f "$STATUS" ]; do
+      sz=$(stat -c %s "$WORK/$BPY_WHL.part" 2>/dev/null || echo 0)
+      echo "downloading Blender 5.3: $(( sz / 1000000 )) of 428 MB" > "$STATUS"; sleep 5
+    done ) &
+  DL=$!
+  if ! curl -fsSL --speed-limit 3000000 --speed-time 30 -o "$WORK/$BPY_WHL.part" "$BPY_URL"; then
+    echo "!!! The Blender download failed or ran under 3 MB/s for 30 s: this host's internet is too slow."
+    echo "!!! Destroy the instance and pick one whose 'Inet down' in Vast.ai is 500 Mbps or more."
+    kill $DL 2>/dev/null; exit 1
+  fi
+  kill $DL 2>/dev/null; wait $DL 2>/dev/null
+  mv "$WORK/$BPY_WHL.part" "$WORK/$BPY_WHL"
+fi
+echo "$BPY_SHA  $WORK/$BPY_WHL" | sha256sum -c --quiet || { echo "!!! the Blender download is corrupt"; rm -f "$WORK/$BPY_WHL"; exit 1; }
+echo "   download ok, checksum ok"
+
+step "installing Blender 5.3, numpy and OpenEXR"
+uv pip install -q --python .venv/bin/python "$WORK/$BPY_WHL" numpy OpenEXR >>"$WORK/venv.log" 2>&1 \
   || { echo "!!! bpy did not install; see $WORK/venv.log"; exit 1; }
 .venv/bin/python -c "import bpy; print('   Blender', bpy.app.version_string)"
 

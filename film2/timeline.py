@@ -32,7 +32,8 @@ SCENES = {
     "gorge": (43.6, 58.6, "cycles"),    # surfacing downstream, through the canyon                (join in the spray)
     "sea": (58.2, 76.6, "cycles"),      # out of the gorge's haze onto the sea at sunset; up into the cloud layer (join in haze)
     "space": (76.2, 84.0, "cycles"),    # above the clouds to the edge of space; sunrise; the dive  (join in cloud)
-    "landing": (85.5, 99.0, "eevee"),
+    "landing": (85.5, 99.0, "eevee"),   # the drop comes home (no overlap on purpose: 84-85.5 s is a black, silent beat
+                                        # after space's FADE_OUT; assemble.py leaves frames with no scene black)
     "title": (98.4, 109.0, "cycles"),   # the droplets gather into a point, a line of light, the name (join: points on black)
 }
 # Stock: (name, Pexels id, film start, film end, in-point in the clip)
