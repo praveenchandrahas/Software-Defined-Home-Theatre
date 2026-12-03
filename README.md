@@ -227,6 +227,10 @@ the raw REW exports in `data/rew/`.
 
 [`intro/`](intro/) generates an 85 second original cinematic for this 5.1.2 rig, "A file becomes a room": HDR10 picture and sound from one score (shadow detail, object panning, a scope-to-16:9 opening, height channels, the Rec.709 gamut, HDR10 tone mapping, dynamics), a synthetic voice-over, and positions pre-rendered to speaker channels (not Dolby Atmos, no objects at playback). The video files are built from the source, not stored here. Checked by measuring the files; **not yet watched, listened to or played on the rig**. Details and stills: [docs/intro.md](docs/intro.md).
 
+## Film II: One Drop
+
+[`film2/`](film2/) holds *Wavefront: One Drop*, a 109 second single continuous shot: one drop of light leaves the screen, rises through a storm, falls into a river, runs down a gorge to the sea at sunset, climbs to the edge of space and dives home, then the Wavefront title. Picture in HDR10, sound pre-panned to this rig's 5.1.2 layout. The final 1920 x 1080 render (Cycles at 192 samples, Eevee for the room and the landing) took about 7.5 hours on one rented RTX 4090 and cost about US$2.94 (US$3.25 with the GPU tests), under a cap of US$6.50. The HDR10 and SDR files with the 8-channel mix are in the [film2-v1 release](https://github.com/praveenchandrahas/SDHT-Cinematic-Demos/releases/tag/film2-v1); a 360p preview and stills are in [Movie as Code](https://github.com/praveenchandrahas/Movie-as-Code#showreel).
+
 ## Repository layout
 
 ```
