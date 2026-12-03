@@ -68,6 +68,8 @@ It is one project in seven repositories (split from a single repository on 2026-
 
 *Every component in the repository that holds it. Grey boxes are other people's software or hardware. Redraw with `tools/make-ecosystem-map.py`.*
 
+**Spin-off: [Movie as Code](https://github.com/praveenchandrahas/Movie-as-Code).** Not part of the theatre's stack: a kit and playbook for making short films the way the two showcase films here were made (a person directs, an AI writes the Blender code; one timeline, hidden-join long takes, HDR10, a cost-capped GPU render). The intro film and film II (*One Drop*) in this repository are its showreel; they keep their own copies of the tools.
+
 **Why not just EasyEffects or PipeWire's upmix?** They target standard layouts and sit outside the room correction; this rig is 5.1.2 with measured per-speaker delays, trims and EQ, so the upmixer is written as CamillaDSP blocks in front of that chain. The comparison, and what the upmixers do not do, is in the [linux-theater-dsp README](https://github.com/praveenchandrahas/linux-theater-dsp#how-this-differs-from-easyeffects-and-other-generic-upmixers-and-why-this-route).
 
 Clone them all side by side with `./scripts/clone-all.sh` (they find each other by folder name; `SDHT_WORKSPACE` overrides). In the prose below, a path such as `scripts/set-eq.py` or `tools/sweeptest/` refers to the repository in the table that owns it. Details: [docs/repo-split.md](docs/repo-split.md).
