@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026-12-08
+- **Video: a 0.05 nit black floor.** Both players now pass `--target-contrast=1200` (60 nit peak divided by 0.05 nit) in the wrappers in [mpv-object-audio](https://github.com/praveenchandrahas/mpv-object-audio). With `auto`, mpv assumes 1000:1 for an SDR target (about 0.06 nit), so the change is small. The 0.05 is from a dark-room eye test, not a meter, and has not yet been run on the rig. README, installation, write-up and stack-vs-frontier updated; the 60 nit peak's method is now recorded as a phone light-meter app on white paper.
+
 ## 2026-11-28
 - **Docs: screen size.** The picture area is 104 inch (the author); the 107 inch recorded before counted the border. README, home page, architecture and write-up corrected.
 - **New: the intro film, "A file becomes a room" ([docs/intro.md](docs/intro.md), source in `intro/`).** 60 seconds, HDR10 and SDR; labelled sections for shadow detail, object panning, a scope-to-16:9 opening, height channels, the Rec.709 gamut, HDR10 tone mapping and dynamics; a synthetic voice-over (Kokoro-82M); 5.1.2 audio pre-rendered with Spatial-Lab's VBAP engine, a rig test file and a story. Checked by measuring the built files; not yet watched, listened to or played on the rig. Video files are built from source, not committed.

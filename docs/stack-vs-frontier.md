@@ -158,8 +158,8 @@ No optimiser and no measurement of the T670 sub's usable band yet (status "later
 
 ### 3.9 Video: tone mapping, calibration, DV
 
-**Rig** `[V]`: mpv 0.41.0, `--vo=gpu-next --gpu-api=vulkan`, VAAPI, `--target-prim=bt.709 --target-trc=bt.1886 --target-peak=60 --tone-mapping=bt.2390`, Mitchell downscaling with linear and corrected downscaling, debanding, on a BenQ W1070 and a painted 107-inch screen; libplacebo 6.338.2 (system library).
-The 60-nit target "came from measuring the projector's real output" `[A]`; no colorimeter is owned and the method is not described in the docs I read.
+**Rig** `[V]`: mpv 0.41.0, `--vo=gpu-next --gpu-api=vulkan`, VAAPI, `--target-prim=bt.709 --target-trc=bt.1886 --target-peak=60 --target-contrast=1200 --tone-mapping=bt.2390` (the contrast option added 2026-12-08: a 0.05 nit black floor chosen by eye, where `auto` would assume 1000:1), Mitchell downscaling with linear and corrected downscaling, debanding, on a BenQ W1070 and a painted 107-inch screen; libplacebo 6.338.2 (system library).
+The 60-nit target "came from measuring the projector's real output" `[A]`; no colorimeter is owned. The owner says (2026-12-08) the figure is a light-meter app on a phone, read off white paper at the screen, so a rough instrument reading (the phone app's accuracy is not known; allow about ±30%), not an eye estimate.
 
 **What exists**
 - gpu-next vs gpu (mpv wiki, possibly dated): `tone-mapping=auto` selects `spline` rather than `bt.2390`; gpu-next gives frame-exact peak detection and options `--hdr-peak-percentile`, `--hdr-contrast-recovery`; Dolby Vision is supported "only reshaping" `[V]`.

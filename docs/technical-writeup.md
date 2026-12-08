@@ -64,7 +64,7 @@ The audio path runs mpv, then PipeWire, then CamillaDSP (48 kHz, chunk 1024), th
 
 ### Picture chain
 
-`mpv-atmos` uses `--vo=gpu-next --gpu-api=vulkan`, VAAPI hardware decode, `--target-prim=bt.709 --target-trc=bt.1886 --target-peak=60 --tone-mapping=bt.2390`, a Mitchell downscaler with linear, corrected downscaling, and debanding. The 60 nit target came from measuring the projector's real output. A Dolby Vision check found mpv applying the DV colour matrix, and the test files were profile 7.6 MEL.
+`mpv-atmos` uses `--vo=gpu-next --gpu-api=vulkan`, VAAPI hardware decode, `--target-prim=bt.709 --target-trc=bt.1886 --target-peak=60 --target-contrast=1200 --tone-mapping=bt.2390`, a Mitchell downscaler with linear, corrected downscaling, and debanding. The 60 nit target came from measuring the projector's real output. The 1200 is 60 nits divided by a 0.05 nit black floor (added 2026-12-08); with `auto` mpv assumes 1000:1 for an SDR target, about 0.06 nit here. The 0.05 comes from a dark-room eye test (0.05 nit squares are visible), not from a meter, and has not yet been run on the rig. A Dolby Vision check found mpv applying the DV colour matrix, and the test files were profile 7.6 MEL.
 
 ## 6. Bass tuning
 
