@@ -144,7 +144,7 @@ Every problem met on the way, with cause and fix, is in [docs/omniphony-debuggin
 ### The `mpv-atmos` command
 
 [`scripts/mpv-atmos`](https://github.com/praveenchandrahas/mpv-object-audio/tree/main/scripts/mpv-atmos) is a reference copy of the wrapper: `--ad=orender` with the engine and bridge paths,
-VAAPI decode, `--vo=gpu-next` on Vulkan, `--target-peak=60 --tone-mapping=bt.2390`, a Mitchell downscaler with linear,
+VAAPI decode, `--vo=gpu-next` on Vulkan, `--target-peak=60 --target-contrast=1200 --tone-mapping=bt.2390` (60 nit peak, 0.05 nit black floor), a Mitchell downscaler with linear,
 corrected downscaling, and debanding. [`scripts/mpv-atmos-overlay-off.lua`](https://github.com/praveenchandrahas/mpv-object-audio/blob/main/scripts/mpv-atmos-overlay-off.lua) switches the
 trajectory overlay off at file load. Paths are from the author's machine; adjust them.
 
