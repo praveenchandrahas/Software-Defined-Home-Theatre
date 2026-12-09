@@ -17,3 +17,8 @@ __pycache__/
 site/
 film2/stock-events/
 film2/sound/thunder/
+
+# the Dolby Atmos (DD+ JOC) build: master, encoded track and muxed films
+intro/atmos916/
+intro/*.ec3
+intro/*.mp4
