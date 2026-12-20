@@ -6,7 +6,7 @@ Written 2026-10-31. Nothing here was run end to end on a clean machine; the orde
 
 **Two player stacks exist on the laptop.** Do not mix them up.
 
-- **Current player:** `mpv-object-audio`, installed by `object-audio-install.sh` (Omniphony engine v0.7.0, harletty-bridge v0.9.0). This is the one in use. See [installation.md](installation.md#mpv-object-audio-the-omniphony-player-stack-2026-10-25).
+- **Current player:** `mpv-object-audio`, installed by `object-audio-install.sh` (since 2026-12-20: player release `mpv-v0.8.0`, Omniphony engine v0.8.0, harletty-bridge v0.10.0). This is the one in use. See [installation.md](installation.md#mpv-object-audio-the-omniphony-player-stack-2026-10-25).
 - **Backup player:** `mpv-atmos`, hand-installed (omniphony-studio 0.4.2, liborender 0.3.0, bridge API 0.3.0, patched mpv 0.41.0 built on 2 Aug 2026). It is only a backup and is not updated (decided 2026-10-29). Step 8 covers it.
 
 The versions in the [version table](installation.md#2-player-stack) (dated 2026-10-24) describe the backup player. Pins for both are in the [pins section](#pins-for-omniphony-and-harletty-bridge).
@@ -53,11 +53,11 @@ None of them can be regenerated from the repositories. The list is the one in [r
 
 - [ ] `cd ~/sdht-workspace/mpv-object-audio && ./scripts/object-audio-install.sh deps` and run the `apt` line it prints.
 - [ ] Set `GITHUB_TOKEN` if GitHub's API rate limit refuses the download.
-- [ ] To get the same versions as the rig and not "latest", set `OA_OMNIPHONY_TAG` and `OA_BRIDGE_TAG` before running the installer (see [pins](#pins-for-omniphony-and-harletty-bridge)). The engine and the bridge must agree on the `bridge_api` minor version.
-- [ ] `./scripts/object-audio-install.sh` (builds only mpv-omniphony from source, several minutes). It refuses to install the command unless the new mpv loads the engine.
+- [ ] To get the same versions as the rig and not "latest", set `OA_MPV_TAG=mpv-v0.8.0`, `OA_OMNIPHONY_TAG=v0.8.0` and `OA_BRIDGE_TAG=v0.10.0` before running the installer (see [pins](#pins-for-omniphony-and-harletty-bridge)). The engine and the bridge must agree on the `bridge_api` minor version.
+- [ ] `./scripts/object-audio-install.sh` (downloads only, nothing is compiled). It changes nothing unless the new player loads the engine and all three bridges. If it stops over a folder that a group may write, run the `chmod go-w ...` line it prints and start it again.
 - [ ] `./scripts/object-audio-install.sh status`, then read `~/.local/opt/mpv-object-audio/VERSIONS` and add it to the [pins block](#pins-recorded-on-the-rig).
 - [ ] Restore `~/.config/omniphony/` from the backup (engine config, shared by both players).
-- [ ] Check which bridge the engine uses: `mpv-object-audio --oa-check`. The shared config points at `~/HomeTheatre/Omniphony/libharletty_bridge.so`, which on the old machine is byte-identical to the backup player's bridge (v0.7.3), not to the current player's v0.9.0.
+- [ ] Check which bridge the engine uses: `mpv-object-audio --oa-check`. The shared config points at `~/HomeTheatre/Omniphony/libharletty_bridge.so`, which on the old machine is byte-identical to the backup player's bridge (v0.7.3), not to the current player's v0.10.0.
 
 ## 5. mpv config folder and wrapper
 
@@ -165,7 +165,7 @@ d=$(mktemp -d) && curl -sSL -o "$d/b.zip" https://github.com/harletty/harletty-b
 
 The result must be `764869132c65829fd146504c8c8f14e4e5cbe959a91656ea9ac11934c949022e`.
 
-For the backup player, install that zip's library, not a newer one. For the current player: bridges **v0.9.0**, recorded by the installer on 2026-10-25 (`VERSIONS` file below). Not compared with the release asset.
+For the backup player, install that zip's library, not a newer one. For the current player: bridges **v0.10.0**, recorded by the installer on 2026-12-20 (below), which compared the downloaded release file with the sha256 GitHub publishes. Before that: v0.9.0, installed 2026-10-25, not compared.
 
 ### mpv-omniphony
 
@@ -197,7 +197,17 @@ Captured 2026-11-01 on the laptop with `scripts/capture-pins.sh`. Kernel 7.0.0-3
 
 `mpv-atmos` passes `--ad-orender-library=~/.local/share/omniphony/lib/liborender.so.0` and `--ad-orender-bridge-path=$OMNI/libharletty_bridge.so` (the copy next to the mpv build).
 
-Current player, from `~/.local/opt/mpv-object-audio/VERSIONS` (installed 2026-10-25): engine v0.7.0, bridge v0.9.0, mpv-omniphony commit `b84a7c7d3b14f24206d6c14bbab318937dd8a5bd`, mpv `v0.41.0-72-ge006f5ca0`.
+Current player, installed 2026-12-20 in `~/.local/opt/mpv-object-audio`:
+
+| Part | Version | Size (bytes) | sha256 |
+|------|---------|--------------|--------|
+| `player/usr/bin/mpv` (from the AppImage) | release `mpv-v0.8.0`, mpv v0.42.0-75-g65d88ee54 | 3,145,048 | `33042fa56db49f91e85ea29c71a42128365c41c81207d8a47706c3b92ad6a28f` |
+| `lib/liborender.so.0` | v0.8.0, ABI 0.12 | 19,906,616 | `45210f53d2e372945490b899090e7bea00ef0267956d9cb084aa160f11320a76` |
+| `lib/libharletty_dolby_bridge.so` | v0.10.0, bridge API 0.6.0 | 3,331,880 | `100b872b3d44adc701fdde24679a373934bcf9d020ae89ec9c2f7bb8a007724d` |
+| `lib/libharletty_dts_bridge.so` | v0.10.0, bridge API 0.6.0 | 1,647,112 | `8f8b30a8e933ff155834b3046bd387f6ebc3ad43bf3fa48105eea210f4da4b16` |
+| `lib/libharletty_iamf_bridge.so` | v0.10.0, bridge API 0.6.0 | 2,114,632 | `2031e662d83ca13ca348545e065c139b0ccde65058281719a169ff563562eba8` |
+
+The version before it (installed 2026-10-25, from its `VERSIONS` file): engine v0.7.0, bridge v0.9.0, mpv-omniphony commit `b84a7c7d3b14f24206d6c14bbab318937dd8a5bd`, mpv `v0.41.0-72-ge006f5ca0`.
 <!-- PINS-END -->
 
 Notes for reading the result:
