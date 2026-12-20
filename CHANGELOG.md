@@ -3,6 +3,7 @@
 ## 2026-12-20
 - **The player is no longer compiled.** The [mpv-object-audio](https://github.com/praveenchandrahas/mpv-object-audio) installer now downloads the player that upstream publishes as an AppImage, next to the engine and the bridges, checks the sha256 of each, and replaces the installed version only when everything loads. README, installation, rebuild checklist and packaging pages updated.
 - **Player updated on the laptop:** engine v0.8.0, harletty-bridge v0.10.0, mpv 0.42 (release `mpv-v0.8.0`). It loads and renders an Atmos and a DTS:X clip; sound through the DAC and the picture on the projector are not yet checked. The installation page records the folder permissions engine 0.8.0 asks for and how the picture differs from mpv 0.41.
+- **mpv-object-audio 0.2.0 released** (pre-release) with the new installer, and pinned in `versions.lock` by the sha256 of its published `.deb`. The main release 0.2.0 still contains mpv-object-audio 0.1.0; the pin reaches `install.sh` users with the next main release.
 
 ## 2026-11-28
 - **Docs: screen size.** The picture area is 104 inch (the author); the 107 inch recorded before counted the border. README, home page, architecture and write-up corrected.
