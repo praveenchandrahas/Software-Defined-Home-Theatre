@@ -2,6 +2,15 @@
 
 Release history of the install packages and the one-script installer. The day-by-day build log is CHANGELOG.md; this file is what the release workflow reads.
 
+## [0.3.0] - 2026-12-20
+
+Third packaged pre-release. Experimental. Only mpv-object-audio changes; seekthumbs stays at 0.2.0 and the other three components at 0.1.0.
+
+- mpv-object-audio 0.2.0: `mpv-object-audio-install` downloads the player that upstream publishes (an AppImage, mpv 0.42) and no longer compiles mpv. The 0.1.0 installer is expected to fail now, because mpv-omniphony needs a newer libplacebo than Ubuntu ships. Downloads are checked against the sha256 GitHub publishes, an update replaces the installed player only when the engine and all three decoder bridges load, and the replaced version is kept.
+- The player is still not installed by `install.sh`: run `mpv-object-audio-install` as your user. If it stops over a folder that a group may write, run the `chmod` line it prints; the engine does not load decoders that another account could replace.
+- Not yet checked with the new player: sound through the DAC, and the picture on the projector. It loads on the author's laptop, where an Atmos and a DTS:X clip started the object renderer without sound output or a window. SDR, HDR and Dolby Vision films look darker than with the previous player; docs/installation.md says why.
+- `versions.lock` pins mpv-object-audio 0.2.0 by the sha256 of its released `.deb`, checked against that release's own SHA256SUMS. linux-theater-dsp, Roomtone, seekthumbs, mpv-shelf and CamillaDSP are unchanged.
+
 ## [0.2.0] - 2026-11-27
 
 Second packaged pre-release. Experimental. Only seekthumbs changes; the other four components stay at 0.1.0.

@@ -1,6 +1,6 @@
 # Packaging and installing
 
-**Status: pre-release 0.1.0. Experimental.** Written with an AI assistant; checked against simulated rooms and REW exports; used and checked by the author in his own room (one room, one author). No external or second-person validation yet.
+**Status: pre-release 0.3.0. Experimental.** Written with an AI assistant; checked against simulated rooms and REW exports; used and checked by the author in his own room (one room, one author). No external or second-person validation yet.
 
 What the packaging adds is a way to install the project parts without copying scripts by hand. What it does **not** add is any evidence that the software works on another machine. The packaging itself has not been run on the author's rig; it was built and tested in simulation and in a clean Ubuntu 24.04 environment (a chroot while it was written, a Docker container in GitHub Actions). Try it on a spare machine or a throw-away user first.
 
@@ -30,7 +30,7 @@ All are `Architecture: all` (shell, Python and Lua; no compiled code). Files go 
 Do not pipe it from `curl` into a shell. Download it, read it (it is plain bash, about 200 lines), check it against the release checksum, then run it:
 
 ```bash
-TAG=v0.1.0
+TAG=v0.3.0
 curl -fLO https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/releases/download/$TAG/install.sh
 curl -fLO https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/releases/download/$TAG/SHA256SUMS
 sha256sum -c SHA256SUMS --ignore-missing          # must say: install.sh: OK
@@ -49,8 +49,8 @@ Download the files from the [release page](https://github.com/praveenchandrahas/
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-sudo apt install ./linux-theater-dsp_0.1.0_all.deb ./roomtone_0.1.0_all.deb ./seekthumbs_0.1.0_all.deb \
-                 ./mpv-shelf_0.1.0_all.deb ./mpv-object-audio_0.1.0_all.deb ./sdht_0.1.0_all.deb
+sudo apt install ./linux-theater-dsp_0.1.0_all.deb ./roomtone_0.1.0_all.deb ./seekthumbs_0.2.0_all.deb \
+                 ./mpv-shelf_0.1.0_all.deb ./mpv-object-audio_0.2.0_all.deb ./sdht_0.3.0_all.deb
 sdht-setup --dry-run install     # then without --dry-run
 ```
 

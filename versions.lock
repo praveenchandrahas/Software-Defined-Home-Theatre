@@ -2,7 +2,7 @@
 # Lines are TAB separated.  deb<TAB>name<TAB>version<TAB>file<TAB>sha256   external<TAB>name<TAB>version<TAB>url<TAB>sha256<TAB>member
 # PENDING = the component is not released yet (a release refuses to run while any is PENDING).
 # The meta package sdht_<sdht_version>_all.deb is built FROM this file, so it is not listed here; the release SHA256SUMS covers it.
-sdht_version=0.2.0
+sdht_version=0.3.0
 deb	linux-theater-dsp	0.1.0	linux-theater-dsp_0.1.0_all.deb	fbdbf6ef02edcdb7a996f2f83a5b03ec79f38f04c2534b35edd3fa61705469cb	linux-theater-dsp
 deb	roomtone	0.1.0	roomtone_0.1.0_all.deb	d84ad2d78330288c704b7fb0c7231b548fe8f58875c3ff84e019471a3c740744	Roomtone
 deb	seekthumbs	0.2.0	seekthumbs_0.2.0_all.deb	fb8a9d4349be5c1ce8f8a7e26b93e3f922d5402b22c25c6d9813b5bd7fb0053f	seekthumbs

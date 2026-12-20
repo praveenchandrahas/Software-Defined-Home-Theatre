@@ -42,7 +42,7 @@ How the Omniphony stack was built and debugged on this machine is in [docs/omnip
 Packaged for Ubuntu 24.04 as `.deb` files, with a one-script installer. Download, read, verify, run (do not pipe it into a shell):
 
 ```bash
-TAG=v0.1.0; B=https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/releases/download/$TAG
+TAG=v0.3.0; B=https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/releases/download/$TAG
 curl -fLO $B/install.sh && curl -fLO $B/SHA256SUMS && sha256sum -c SHA256SUMS --ignore-missing
 less install.sh && bash install.sh --dry-run && bash install.sh
 ```
