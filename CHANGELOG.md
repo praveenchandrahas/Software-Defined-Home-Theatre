@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-20
+- **The player is no longer compiled.** The [mpv-object-audio](https://github.com/praveenchandrahas/mpv-object-audio) installer now downloads the player that upstream publishes as an AppImage, next to the engine and the bridges, checks the sha256 of each, and replaces the installed version only when everything loads. README, installation, rebuild checklist and packaging pages updated.
+- **Player updated on the laptop:** engine v0.8.0, harletty-bridge v0.10.0, mpv 0.42 (release `mpv-v0.8.0`). It loads and renders an Atmos and a DTS:X clip; sound through the DAC and the picture on the projector are not yet checked. The installation page records the folder permissions engine 0.8.0 asks for and how the picture differs from mpv 0.41.
+
 ## 2026-11-28
 - **Docs: screen size.** The picture area is 104 inch (the author); the 107 inch recorded before counted the border. README, home page, architecture and write-up corrected.
 - **New: the intro film, "A file becomes a room" ([docs/intro.md](docs/intro.md), source in `intro/`).** 60 seconds, HDR10 and SDR; labelled sections for shadow detail, object panning, a scope-to-16:9 opening, height channels, the Rec.709 gamut, HDR10 tone mapping and dynamics; a synthetic voice-over (Kokoro-82M); 5.1.2 audio pre-rendered with Spatial-Lab's VBAP engine, a rig test file and a story. Checked by measuring the built files; not yet watched, listened to or played on the rig. Video files are built from source, not committed.
