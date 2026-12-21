@@ -2,7 +2,7 @@
 
 **Status: pre-release 0.3.0. Experimental.** Written with an AI assistant; checked against simulated rooms and REW exports; used and checked by the author in his own room (one room, one author). No external or second-person validation yet.
 
-What the packaging adds is a way to install the project parts without copying scripts by hand. What it does **not** add is any evidence that the software works on another machine. The packaging itself has not been run on the author's rig; it was built and tested in simulation and in a clean Ubuntu 24.04 environment (a chroot while it was written, a Docker container in GitHub Actions). Try it on a spare machine or a throw-away user first.
+What the packaging adds is a way to install the project parts without copying scripts by hand. What it does **not** add is any evidence that the software works on another machine. The author has installed the packages on the rig laptop (owner's report, 2026-12-21; which packages and versions were not recorded), but nobody has tried them on another machine; it was built and tested in simulation and in a clean Ubuntu 24.04 environment (a chroot while it was written, a Docker container in GitHub Actions). Try it on a spare machine or a throw-away user first.
 
 ## Which parts are packaged
 
