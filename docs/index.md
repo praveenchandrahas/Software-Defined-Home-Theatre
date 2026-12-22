@@ -37,7 +37,7 @@ work of others, and everything here stands on it:
 
 ## Where to go next
 
-- **[The repositories](repos.md)** — the seven-repo map, and each one's own docs site.
+- **[The repositories](repos.md)** — the nine-repo map, and each one's own docs site.
 - **[Install](installation.md)** — the packaged `.deb` install, and what a from-source build needs.
 - **[Architecture](architecture.md)** and **[Technical write-up](technical-writeup.md)** — how the signal actually flows, end to end.
 - **[Spatial-Lab](spatial-lab.md)** — the 3D listening test bench: drag a sound around the room and hear it on the real speakers.

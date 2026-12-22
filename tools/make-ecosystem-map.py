@@ -21,14 +21,16 @@ REPO = {
     "seekthumbs": "#8a5cb5",
     "mpv-shelf": "#b5527a",
     "Spatial-Lab": "#b08a00",
+    "mpv-3d-framepacking": "#1f8a8a",
+    "Foyer": "#a8463a",
     "sdht": "#5b6674",
 }
 
-fig, ax = plt.subplots(figsize=(16, 12.4), dpi=130)
+fig, ax = plt.subplots(figsize=(16, 15.4), dpi=130)
 fig.patch.set_facecolor(BG)
 ax.set_facecolor(BG)
 ax.set_xlim(0, 160)
-ax.set_ylim(-29, 100)
+ax.set_ylim(-55, 100)
 ax.axis("off")
 
 
@@ -58,7 +60,7 @@ def arrow(x1, y1, x2, y2, dashed=False, color=INK, label=None, lx=None, ly=None,
                 ha=ha, va="center", fontsize=8, color=color)
 
 
-ax.text(2, 98, "One project, seven repositories", fontsize=20, fontweight="bold", color=INK, va="top")
+ax.text(2, 98, "One project, nine repositories", fontsize=20, fontweight="bold", color=INK, va="top")
 ax.text(2, 93.4, "Each coloured frame is one GitHub repository and holds the parts drawn inside it. Grey boxes are other people's software or hardware.",
         fontsize=9.2, color=MUTED, va="top")
 
@@ -127,11 +129,26 @@ arrow(40, -14.2, 44, -14.2)
 arrow(84, -14.2, 88, -14.2)
 arrow(116, -14.2, 120, -14.2)
 
+# ---------------- picture and catalogue (below the listening band) ----------------
+ax.text(2, -26.3, "3D PICTURE AND THE CATALOGUE", fontsize=9.5, fontweight="bold", color=MUTED)
+group(2, -48, 77, 19.5, "mpv-3d-framepacking", "the 3D player")
+box(4, -46.5, 22, 13.5, "mpv-object-audio-3d", ["same mpv + 4 patches,", "MVC decoding (FFmpeg)"], repo="mpv-3d-framepacking", tsize=9.0)
+box(29, -46.5, 22, 13.5, "Frame packing", ["HDMI 1.4 3D,", "full 1080p per eye"], repo="mpv-3d-framepacking", tsize=9.4)
+box(54, -46.5, 23, 13.5, "DRM lease", ["borrows the projector", "from the desktop"], repo="mpv-3d-framepacking", tsize=9.4)
+arrow(26, -39.7, 29, -39.7)
+arrow(51, -39.7, 54, -39.7)
+group(81, -48, 77, 19.5, "Foyer", "catalogue in the browser; 127.0.0.1 only")
+box(83, -46.5, 22, 13.5, "Web page", ["posters, search,", "My List, scenes"], repo="Foyer", tsize=9.4)
+box(108, -46.5, 23, 13.5, "Best version", ["chosen from the", "audio tracks"], repo="Foyer", tsize=9.4)
+box(134, -46.5, 22, 13.5, "Plays in", ["mpv-object-audio;", "3D handed over"], repo="Foyer", tsize=9.4)
+arrow(105, -39.7, 108, -39.7)
+arrow(131, -39.7, 134, -39.7)
+
 # ---------------- sdht strip ----------------
-ax.add_patch(FancyBboxPatch((2, -27.4), 156, 3.4, boxstyle="round,pad=0.0,rounding_size=0.8", linewidth=2.0,
+ax.add_patch(FancyBboxPatch((2, -53.4), 156, 3.4, boxstyle="round,pad=0.0,rounding_size=0.8", linewidth=2.0,
                             edgecolor=REPO["sdht"], facecolor=REPO["sdht"] + "18"))
-ax.text(4, -25.7, "sdht (this repository)", fontsize=10.5, fontweight="bold", color=REPO["sdht"], va="center")
-ax.text(46, -25.7, "the front door: documentation, build log, measurement results and graphs, preflight health report, clone-all.sh",
+ax.text(4, -51.7, "sdht (this repository)", fontsize=10.5, fontweight="bold", color=REPO["sdht"], va="center")
+ax.text(46, -51.7, "the front door: documentation, build log, measurement results and graphs, preflight health report, clone-all.sh",
         fontsize=8.8, color=MUTED, va="center")
 
 for ext in ("png", "svg"):

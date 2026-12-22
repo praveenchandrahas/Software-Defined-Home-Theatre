@@ -1,6 +1,6 @@
 # Status: what is verified and what is not
 
-Updated 2026-12-21. "Verified" means measured **and** confirmed by a recording or by the owner's listening on real material.
+Updated 2026-12-22. "Verified" means measured **and** confirmed by a recording or by the owner's listening on real material.
 
 | Claim | Evidence | Level |
 |-------|----------|-------|
@@ -37,6 +37,12 @@ Updated 2026-12-21. "Verified" means measured **and** confirmed by a recording o
 | Roomtone's 3D sound-field view works on the rig | Watched on the rig (owner's report, 2026-12-21; run dates and results not recorded) | **Owner-verified (use)** |
 | The `.deb` packages install and work on the rig | Installed on the rig laptop (owner's report, 2026-12-21; run dates and results not recorded; which packages and versions were not recorded). Spatial-Lab's own `.deb` was installed there on 2026-11-08 | **Owner-verified (install)** |
 | The 2026-12-20 engine and bridges play through the DAC with the picture on the projector | 2026-12-21, through `mpv-object-audio-3d` (the 3D player: a different mpv build, the same engine v0.8.0, bridges v0.10.0 and config folder): an MVC Blu-ray with Dolby TrueHD Atmos and a 1080p file with DTS 5.1, rendered to the 8 speakers, A-V 0.000, frame-packed 3D on the projector; the owner watched both | **Verified for the engine and bridges**; `mpv-object-audio`'s own player binary through the DAC still **not recorded** |
+| Frame-packed 3D plays from the Plasma desktop on the projector, with Atmos | 2026-12-21 on the rig, `mpv-object-audio-3d`: the Unfold MVC 3D Blu-ray ISO (Atmos through Omniphony) and a half side-by-side Hubble 3D file (DTS 5.1), A-V 0.000 and one dropped frame in about 4.5 minutes; the projector went into 3D and back to the desktop when the player quit (owner watched both). Intel Iris Xe, Plasma 5.27, BenQ W1070 only | **Verified** |
+| `mpv-object-audio` hands 3D to the 3D player, and a double-clicked `.iso` opens in it | Routing checked on 14 inputs with stand-in players (the real disc check and probe ran on the real files); the double-click route checked with a stand-in Konsole. Not yet watched on the projector | Simulated |
+| MV-HEVC 3D and MakeMKV's MVC-in-MKV | One MVC-in-MKV remux decodes both eyes in the 3D player; not watched on the projector. No MV-HEVC sample tried | Not tested |
+| Foyer lists the library and plays from the browser | 2026-12-22 on the rig in Chrome: Home, title pages, search, filters, Showcase, Intros; a film started in `mpv-object-audio` from the page, now-playing showed its position, stop worked; 8 automated tests | Measured (use) |
+| Foyer's best-version choice keeps the original mix | Read from the audio tracks: the Nolan films choose their original DTS-HD MA over the added Atmos remixes; Dune, Dune: Part Two, Ready Player One and RRR choose their native Atmos (checked against the files' track titles) | Measured |
+| Foyer's saved scenes start at the famous moment | 73 scenes placed from thumbnail grids 20 to 30 s apart, so a start can be up to about half a minute out; every scene's picture checked. A scene jump not yet watched on the projector | Measured (from thumbnails) |
 
 ## Order of work (2026-10-25)
 

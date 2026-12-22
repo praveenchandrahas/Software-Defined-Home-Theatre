@@ -5,11 +5,11 @@
 [![ci](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/actions/workflows/ci.yml/badge.svg)](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/actions/workflows/ci.yml)
 *The badge means: the packages build, install on a clean Ubuntu 24.04, pass the simulated tests and remove cleanly. It does not mean the software works on a real rig.*
 
-**Full docs site (all seven repositories, cross-linked): https://praveenchandrahas.github.io/Software-Defined-Home-Theatre/** — this README stays as the GitHub-facing copy; the content is the same, reused rather than duplicated by hand.
+**Full docs site (the project's repositories, cross-linked): https://praveenchandrahas.github.io/Software-Defined-Home-Theatre/** — this README stays as the GitHub-facing copy; the content is the same, reused rather than duplicated by hand.
 
 **At a glance.** A Linux laptop decodes Dolby Atmos files live and renders the objects to a 5.1.2 speaker layout; a Logitech Z906 plus
 two ceiling speakers play them, and a projector shows the picture on a DIY screen with a 104 inch picture area. There is no AV receiver: CamillaDSP on the laptop does the
-EQ, delays and trims, and the amplifiers only amplify.
+EQ, delays and trims, and the amplifiers only amplify. 3D Blu-rays play as frame-packed 3D from the same laptop, and a browser catalogue (Foyer) lists and plays the library.
 **For:** people building a similar Linux Atmos setup, or checking how it was tuned. This is a build log and a set of open tools; pre-release, experimental and used on one rig, not a finished product.
 **Needs:** Kubuntu 24.04, PipeWire, CamillaDSP, the Omniphony engine with harletty-bridge, the mpv-omniphony player, and a 7.1 USB interface (details under [Quick start](#quick-start-on-a-new-machine)).
 **Built and run on:** a TIMI Mi NoteBook Ultra (Core i5-11300H, Iris Xe) with Ubuntu 24.04.5 and kernel 7.0.0-38, PipeWire 1.0.5, CamillaDSP 4.1.3, Omniphony engine v0.8.0, harletty-bridge v0.10.0 and mpv 0.42.0 (the player since 2026-12-20; before that v0.7.0, v0.9.0 and 0.41.0); every version is listed under [Versions on the reference laptop](#versions-on-the-reference-laptop).
@@ -34,6 +34,7 @@ work of others, and everything here stands on it:
 - Also used: [mpv](https://mpv.io), [libplacebo](https://code.videolan.org/videolan/libplacebo), [PipeWire](https://pipewire.org),
   [CamillaDSP](https://github.com/HEnquist/camilladsp), [Room EQ Wizard](https://www.roomeqwizard.com), and
   [Cavern](https://github.com/VoidXH/Cavern) (used for offline rendering before the live path existed).
+- **3D:** MVC decoding is Dom Cobley's (popcornmix) [FFmpeg `mvc_work` branch](https://github.com/popcornmix/FFmpeg/tree/mvc_work); disc access is [libbluray](https://code.videolan.org/videolan/libbluray). Film details and posters in Foyer come from [TMDB](https://www.themoviedb.org) (this product uses the TMDB API but is not endorsed or certified by TMDB).
 
 How the Omniphony stack was built and debugged on this machine is in [docs/omniphony-debugging.md](https://github.com/praveenchandrahas/mpv-object-audio/blob/main/docs/omniphony-debugging.md).
 
@@ -52,7 +53,7 @@ The author has installed the packages on the rig laptop (owner's report, 2026-12
 
 ## The repositories
 
-It is one project in seven repositories (split from a single repository on 2026-10-25, history preserved in each; mpv-shelf was added on 2026-10-26 and Spatial-Lab, written new, on 2026-11-08). The map below shows how they fit. This one, **sdht**, is the front door: the build log, documentation, results and graphs.
+It is one project in nine repositories (split from a single repository on 2026-10-25, history preserved in each; mpv-shelf was added on 2026-10-26, Spatial-Lab, written new, on 2026-11-08, the 3D player on 2026-12-21 and Foyer on 2026-12-22). The map below shows how they fit. This one, **sdht**, is the front door: the build log, documentation, results and graphs.
 
 | Repository | What it is |
 |---|---|
@@ -63,8 +64,10 @@ It is one project in seven repositories (split from a single repository on 2026-
 | **[mpv-shelf](https://github.com/praveenchandrahas/mpv-shelf)** | a Netflix-style film browser inside mpv (poster grid, Continue Watching, search, title pages) over the same library folder; plays by file path |
 | **[Roomtone](https://github.com/praveenchandrahas/Roomtone)** | `autocal` (measure the room through CamillaDSP and propose a correction), test signals, recording procedures and analysers (sweep, sub, dialogue, reflections, soundbar comparison, second-sub drift), microphone calibration (`miccal.py`), REW data, the local control page (live per-speaker levels on a 5.1.2 plan, EQ and profile controls, an autocal page) and the mpv status overlay (key **C**) |
 | **[Spatial-Lab](https://github.com/praveenchandrahas/Spatial-Lab)** | an interactive 3D test bench: drag a sound object around a model of the room in a web page and hear it move on the real speakers (VBAP panning in 3D including the heights, distance cues, per-speaker delay and polarity for phantom-image demonstrations, correlated against decorrelated noise, preset and recorded paths, an identify-each-speaker mode); a local Python engine plays through PipeWire either straight to the interface or through CamillaDSP, starts muted and has a level ceiling. Needs none of the other repositories. Has its own `.deb` (release page of that repository, not part of the `sdht` meta package) |
+| **[mpv-3d-framepacking](https://github.com/praveenchandrahas/mpv-3d-framepacking)** | the 3D player, `mpv-object-audio-3d`: the same mpv as `mpv-object-audio` with four patches and an FFmpeg build that decodes MVC, so 3D Blu-ray (MVC) plays as full-resolution frame-packed HDMI 1.4 3D, and side-by-side or over-under files switch the display into 3D too. It plays from a normal Plasma desktop by borrowing the projector through a DRM lease and handing it back afterwards, with Atmos through Omniphony as usual. `mpv-object-audio` hands 3D films and discs to it on its own (since 2026-12-21) |
+| **[Foyer](https://github.com/praveenchandrahas/foyer)** | a light catalogue for the library in the browser (`http://127.0.0.1:8686`, one Python process, standard library only): films, series, demos, 3D and the project's own intro films; posters and details from TMDB; search and filters by genre, cast, picture and sound format; Continue Watching (shared with mpv-shelf), My List, and jumps to famous scenes. It picks the best version of each film from its actual audio tracks (an original DTS-HD MA mix over an added Atmos remix, for example) and plays through `mpv-object-audio`. Installs as a web app; runs as a user service (since 2026-12-22) |
 
-![One project, seven repositories: every component placed in the repository that holds it](docs/img/ecosystem-map.png)
+![One project, nine repositories: every component placed in the repository that holds it](docs/img/ecosystem-map.png)
 
 *Every component in the repository that holds it. Grey boxes are other people's software or hardware. Redraw with `tools/make-ecosystem-map.py`.*
 
@@ -143,6 +146,8 @@ The full hardware table, channel map and diagrams are in [docs/architecture.md](
 | Nov 16 | Spatial-Lab used with real sound on the rig (owner's report): it finds the USB interface and the CamillaDSP links and plays; the first listening found channels on the wrong speakers, fixed in 0.1.1, whose channel order is not yet confirmed |
 | Nov 26 | seekthumbs: thumbnails for streamed films, built while the film plays and dropped when mpv closes; about 2 MB read per thumbnail, about 2 GB for a 157-minute 4K stream, no measurable effect on playback; confirmed on the rig with uosc |
 | Dec 20 | Player updated to `mpv-object-audio` 0.2.0 (mpv 0.42, engine v0.8.0, bridges v0.10.0): engine and bridges load and render; on 2026-12-21 the same engine and bridges played through the DAC with frame-packed 3D on the projector, through the 3D player ([status.md](docs/status.md)) |
+| Dec 21 | Frame-packed 3D: an MVC 3D Blu-ray (Atmos) and a half side-by-side film played from the Plasma desktop as frame-packed 3D on the projector, sound in sync, the projector back on the desktop afterwards ([mpv-3d-framepacking](https://github.com/praveenchandrahas/mpv-3d-framepacking)); `mpv-object-audio` hands 3D films and discs to it, and opens `.iso` files |
+| Dec 22 | [Foyer](https://github.com/praveenchandrahas/foyer), a browser catalogue for the library: best version chosen from the audio tracks, Continue Watching, My List, and 73 famous scenes to jump to (films, Game of Thrones, House of the Dragon); playback started from the page |
 
 Every problem met on the way, with cause and fix, is in [docs/omniphony-debugging.md](https://github.com/praveenchandrahas/mpv-object-audio/blob/main/docs/omniphony-debugging.md).
 
@@ -217,6 +222,7 @@ Claim by claim in [docs/status.md](docs/status.md) (updated 2026-11-28, plus the
 | Dialogue kit (2026-10-24): STIPA-style STI 0.79 to 0.83, dialogue 13 to 18 dB above the noise; centre has +5.7 dB boom and -3.3 dB presence; also the author's listening | Polarity: all speakers in phase | |
 | Spatial-Lab plays with real sound through PipeWire on the rig (owner, 2026-11-16); the upmix presets by ear on real material, the adaptive engine on real PipeWire, Roomtone's 3D view and the `.deb` install on the rig (owner, 2026-12-21; dates not recorded) | Real-scene test (2026-11-15, one scene): balance holds above 200 Hz; that scene cannot detect dialogue loss | |
 | seekthumbs: thumbnails for a streamed film built during playback with no dropped frames (2026-11-26); the hover stutter gone with the full rig (owner, 2026-11-04) | | |
+| Frame-packed 3D from the Plasma desktop: an MVC 3D Blu-ray (Atmos) and a half side-by-side film (DTS 5.1) on the projector, A-V 0.000, the projector back on the desktop afterwards (2026-12-21); Foyer in the browser, starting and stopping playback (2026-12-22) | | 3D: MV-HEVC files and MakeMKV's MVC-in-MKV (one such file decodes both eyes, not yet watched), the automatic 3D hand-over and the double-clicked `.iso` on the projector. Foyer: a scene jump watched on the projector, and the M key that saves a scene |
 
 **Open:** a rattle or buzz in loud bass scenes. The author hears it as sub-cabinet rattle; steady tones at -14 dBFS do not
 reproduce it, and the Dolby Amaze recording shows no fixed 100 Hz line that would separate cabinet rattle from a room mode. In the hot sub run the recording peaks at the same level on eight tones, which points at a limit in the
@@ -286,6 +292,10 @@ Everything goes into `~/.local/opt/mpv-object-audio`; the installer stops, and l
 
 **Optional: a film browser in mpv.** [mpv-shelf](https://github.com/praveenchandrahas/mpv-shelf) (Ctrl+b) browses the same library folder as a poster grid with Continue Watching, search and title pages (posters and synopses from TMDB with your own free key; works without), groups releases into one card per film, and plays by file path so seekthumbs and the Atmos wrapper keep working. Version 1; like the viewer above it was tested against a mocked mpv, and on 2026-10-28 the owner reported the TMDB key configured, the scan run and everything working on the rig (no details recorded). It was installed on the rig on 2026-10-27 (635 files became 195 entries); the first TMDB run was cut short by a dropped TLS handshake and now retries, and the owner confirmed the same evening that Ctrl+b opens it in real mpv (posters and playback from a card not yet reported).
 
+**Optional: frame-packed 3D.** [mpv-3d-framepacking](https://github.com/praveenchandrahas/mpv-3d-framepacking) builds a second mpv (`build-ffmpeg-mvc.sh`, then `build-mpv-3d.sh`) that plays 3D Blu-ray discs (MVC) and side-by-side or over-under files as frame-packed HDMI 1.4 3D, with Atmos through Omniphony. `sudo ./install-lease-setup.sh` installs the one root helper that lets it borrow the projector from the Plasma desktop (it lists what it installs; `--uninstall` removes it). Then `mpv-object-audio-3d FILE-or-DISC.iso`, or just `mpv-object-audio`, which hands 3D over by itself. **Evidence level:** played on the rig on 2026-12-21 (an MVC disc with Atmos, and a half side-by-side film), on Intel Iris Xe with Plasma 5.27 and a BenQ W1070 only. **Limits:** 1080p frame packing tops out at 24 frames a second, so high-frame-rate 3D drops frames; discs must be unencrypted; a disc seeks backwards only within mpv's cache (`bd3d.py mux` saves a freely seekable file); Plasma 6 (the 26.04 upgrade) is not yet checked.
+
+**Optional: a catalogue in the browser.** [Foyer](https://github.com/praveenchandrahas/foyer) lists the same library at `http://127.0.0.1:8686` with posters, search and filters, Continue Watching shared with mpv-shelf, My List, and saved scenes to jump to; it chooses each film's best version from its audio tracks rather than its size, so an original mix wins over an added remix. `foyer service` installs it as a user service that starts at boot; `foyer restart`, `foyer status` and `foyer logs` look after it. **Evidence level:** used in Chrome on the rig and starts and stops playback in `mpv-object-audio` (2026-12-22); its 8 tests pass; the screenshots in its README use a made-up library.
+
 **2. The DSP and routing: CamillaDSP profile, router and the `eq` command.**
 
 ```bash
@@ -331,7 +341,7 @@ The tuning decisions, measurements, listening tests and the build itself are the
 No script can be shown to be older than 2026-10-20; three early scripts and the `mpv-atmos` option block (dated Sep 2026 by its own header) were in hand before the code was written up here, and who wrote the option block is not settled by the repositories. The evidence and its limits are in [docs/script-ages.md](docs/script-ages.md). This includes the code that produces the numbers: the sweep, sub, dialogue (STI) and reflection analysers and the rattle detector. It has been checked against simulated rooms and against the REW exports, and it has been used on real recordings in the author's room (a predicted against recorded bass change agreed within about 1 to 2 dB).
 It has not been repeated by another person or a second analysis tool.
 
-**Licence: [Apache License 2.0](LICENSE)**, for all seven repositories. It lets anyone use, change and redistribute the work, including commercially, and it carries an explicit patent grant and a "no warranty" clause. Most of the project is integration of other people's software
+**Licence: [Apache License 2.0](LICENSE)**, for all nine repositories. It lets anyone use, change and redistribute the work, including commercially, and it carries an explicit patent grant and a "no warranty" clause. Most of the project is integration of other people's software
 (Omniphony, truehdd, CamillaDSP, PipeWire, mpv, ffmpeg and others); those keep their own licences and are not relicensed by this one. Where this project's code is combined with GPL software (Omniphony, CamillaDSP, mpv, and the harletty-bridge decoder libraries are GPL — see the next sentence), the combined program you run is GPL-covered,
 but nothing in these repositories copies their code, so Apache-2.0 for the scripts is consistent. A third-party table is in the [mpv-object-audio README](https://github.com/praveenchandrahas/mpv-object-audio#licences-of-what-it-installs). **Checked 2026-11-04:** mpv-omniphony is GPL-3.0-or-later; harletty-bridge is more subtle — its own repository LICENSE is Apache-2.0, but the actual bridge libraries it builds and ships (the ones this project loads) are GPL-3.0-or-later as combined works (they link Omniphony's GPL `bridge_api`), by harletty-bridge's own stated terms. Apache-2.0 at the top of that repository describes most of its source, not the binaries you run.
 Dolby, Dolby Atmos, DTS and DTS:X are trademarks of their owners; this project is not affiliated with or endorsed by them, and contains no copyrighted films, decoders or encoded media.
