@@ -43,6 +43,7 @@ Updated 2026-12-22. "Verified" means measured **and** confirmed by a recording o
 | Foyer lists the library and plays from the browser | 2026-12-22 on the rig in Chrome: Home, title pages, search, filters, Showcase, Intros; a film started in `mpv-object-audio` from the page, now-playing showed its position, stop worked; 8 automated tests | Measured (use) |
 | Foyer's best-version choice keeps the original mix | Read from the audio tracks: the Nolan films choose their original DTS-HD MA over the added Atmos remixes; Dune, Dune: Part Two, Ready Player One and RRR choose their native Atmos (checked against the files' track titles) | Measured |
 | Foyer's saved scenes start at the famous moment | 73 scenes placed from thumbnail grids 20 to 30 s apart, so a start can be up to about half a minute out; every scene's picture checked. A scene jump not yet watched on the projector | Measured (from thumbnails) |
+| Foyer finds scenes by itself (scene book, Gemini Vision) | Code added 2026-12-22 with 10 unit tests (Gemini faked). On the rig it has run over the library with Gemini's free tier: 70 titles tried at the time of writing, 35 with scenes placed by Gemini, 5 from the scene book, 23 with nothing confident enough, 7 stopped by Gemini errors (overload and quota). How often Gemini's placements are right has not been checked | Measured (use, accuracy not checked) |
 
 ## Order of work (2026-10-25)
 
