@@ -106,6 +106,10 @@ Generates the CamillaDSP YAML for a named preset, validates it with `camilladsp 
 route if mpv was routed through CamillaDSP. Presets and the alignment table live in the file (see
 [tuning-log.md](tuning-log.md)). `--dry` prints the resulting response without touching anything.
 
+### Foyer (reads only)
+
+[Foyer](https://github.com/praveenchandrahas/foyer), the browser catalogue, sits beside the control plane, not in it. It reads theater-ctld's level stream and status (for its scores, receipts and Sound page) and mpv's IPC (position, volume, pauses); every switch it makes, including those of a blind test, is one of theater-ctld's own actions, so `eq` and the router stay the only things that change the audio path, and Foyer never answers theater-ctld's confirm question for you. Its room view only reads Omniphony's measured layout (`~/.config/omniphony/config.yaml`); Omniphony's OSC feed is not used. Nothing of Foyer is in the audio path. Status: [status.md](status.md).
+
 ### Boot sequence
 
 ```mermaid

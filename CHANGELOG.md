@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-29
+- **Foyer: scores, receipts, the Score on each film's page, Ask, the room view, blind tests, an evening programme, and (research only) who's on screen** (Foyer PRs #5 to #10). On the rig: a real showing of The Martian was followed and its receipt said, correctly, that CamillaDSP gave no levels (the USB interface was unplugged), so no film has been recorded through the room correction and the sound lanes are empty; the picture lanes and picture questions ran over the 102 films with thumbnails; the cast was named on pauses in The Martian (owner: it works). Blind tests and the programme ran only against a stand-in theater-ctld and player. Foyer only reads theater-ctld, mpv and Omniphony's layout file and switches through theater-ctld's actions; nothing goes into the audio path. Details in [Foyer's README](https://github.com/praveenchandrahas/foyer).
+- **Docs:** README (repository table, timeline, "How much is measured?", the Foyer paragraph), repos page, status (new Foyer rows; checks 12 to 15: record a first film, meters against mpv's volume, theater-ctld's ceiling-pair layout, a first blind test on the rig) and architecture (Foyer reads only).
+
 ## 2026-12-20
 - **The player is no longer compiled.** The [mpv-object-audio](https://github.com/praveenchandrahas/mpv-object-audio) installer now downloads the player that upstream publishes as an AppImage, next to the engine and the bridges, checks the sha256 of each, and replaces the installed version only when everything loads. README, installation, rebuild checklist and packaging pages updated.
 - **Player updated on the laptop:** engine v0.8.0, harletty-bridge v0.10.0, mpv 0.42 (release `mpv-v0.8.0`). It loads and renders an Atmos and a DTS:X clip; sound through the DAC and the picture on the projector are not yet checked. The installation page records the folder permissions engine 0.8.0 asks for and how the picture differs from mpv 0.41.
