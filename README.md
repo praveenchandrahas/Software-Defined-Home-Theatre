@@ -228,7 +228,7 @@ Claim by claim in [docs/status.md](docs/status.md) (updated 2026-12-29). "Measur
 
 **Open:** a rattle or buzz in loud bass scenes. The author hears it as sub-cabinet rattle; steady tones at -14 dBFS do not
 reproduce it, and the Dolby Amaze recording shows no fixed 100 Hz line that would separate cabinet rattle from a room mode. In the hot sub run the recording peaks at the same level on eight tones, which points at a limit in the
-chain that has not been located. Next step is the same kit at a lower level and a different mic position, and at -8 and -3 dBFS ([tools/subtest](https://github.com/praveenchandrahas/Roomtone/blob/main/tools/subtest/README.md)).
+chain that has not been located. Since then the owner has run another bass test that found which frequencies and at what volumes cause the rattle, in the cabinet and in the room, and recorded it (reported 2026-12-30; results not yet written up here). The planned kit at -8 and -3 dBFS was not run ([tools/subtest](https://github.com/praveenchandrahas/Roomtone/blob/main/tools/subtest/README.md)).
 
 ## Uncertainty
 
