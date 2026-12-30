@@ -90,7 +90,7 @@ Updated 2026-12-30. "Verified" means measured **and** confirmed by a recording o
 11. **Intro film at the rig.** Build it, play the rig test file, then the film ([intro.md](intro.md)): channels, which profile `eq` picks, whether `mpv-object-audio` plays the FLAC track, sync, brightness steps, shadow squares, the voice-over's level and pronunciation, sub rattle, clipped samples.
 12. **Foyer: record a first real film.** Reconnect the USB interface (0d8c USB Sound Device) and play a film through the room correction with Foyer running; its receipt should show levels for every speaker, and the film's page its Screen, Surrounds, Ceiling and Sub lanes.
 13. **Foyer: do the meters follow mpv's volume?** The levels come after mpv's volume control; play a stretch at two volumes and compare what the score records.
-14. **theater-ctld's speaker layout.** It puts the ceiling pair RL/RR at azimuth ±135°, elevation 50°, behind the seat; they are really ahead. Omniphony's measured layout is the right one (owner's decision, 2026-12-29); theater-ctld's is not yet fixed.
+14. **theater-ctld's speaker layout: fixed in the code, not yet on the rig.** The built-in 5.1.2 layout put the ceiling pair RL/RR at azimuth ±135°, behind the seat; they are ahead. It now has them at -37° and 34° (55° and 48° up), as Omniphony measured (linux-theater-dsp #5 and Roomtone #5, 2026-12-30). The angles only draw the plan view and are what theater-ctld serves; the filters are unchanged. The rig's installed theater-ctld still serves the old positions until Roomtone is next installed there.
 15. **Foyer: a first blind test on the rig** (EQ on/off on one scene), checking that each switch happens with the player closed and no confirm question is asked.
 
 ## Resource log, 2026-10-28
