@@ -71,9 +71,10 @@ anything. The wrapper sets the microphone's capture gain to 60 % (`AUTOCAL_MIC_G
 `autocal run --dry` prints the timeline and levels and plays nothing; `--simulate` runs against a simulated room.
 Close the player and Chrome first: a run refuses to start while another stream plays on the output.
 
-The same runs start from `http://127.0.0.1:8765/autocal`. The page starts autocal itself, so the service needs `MIC`
-in its environment too (for example `systemctl --user set-environment MIC=<capture device>`, then
-`systemctl --user restart theater-ctld`); otherwise the run stops with `no microphone selected`.
+The same runs start from `http://127.0.0.1:8765/autocal`. The page starts autocal with theater-ctld's own
+environment, so `MIC` has to be in the service's environment, not only in your shell; otherwise the run stops at the
+preflight with `no measurement microphone found`. Nothing in the repositories sets it for the service, and a page run
+on a machine other than the author's has not been tried.
 
 !!! warning "Sweeps are loud"
     The sweeps and tone tests play sustained low frequencies. Start with the volume low and keep your ears away from

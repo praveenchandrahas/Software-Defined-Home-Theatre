@@ -107,7 +107,7 @@ The last line of `eq status` says where the player's sound goes.
 
 | autocal says | What to do |
 |---|---|
-| `no microphone selected: export MIC=<name> …` or `No capture device named '…'` | set `MIC` to the microphone's name from `pactl list short sources`; for runs from the page, in the service's environment too ([Measuring the room](user/daily.md#measuring-the-room)) |
+| `no measurement microphone found` (a run from the page or the command), `no microphone selected: export MIC=<name> …` or `No capture device named '…'` | set `MIC` to the microphone's name from `pactl list short sources`; a run from the page uses theater-ctld's environment, so the service needs it too ([Measuring the room](user/daily.md#measuring-the-room)). |
 | `another audio stream is active on the output (…): close mpv/Chrome and retry.` | close the player and the browser tab that plays |
 | `noise floor … dBFS is too high to measure (fan, neighbours, or mic gain)` | quieter room, or lower the microphone gain |
 | `too quiet to measure: … Raise the Z906 volume a notch …` | raise the amplifier's volume a notch |

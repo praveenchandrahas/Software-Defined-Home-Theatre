@@ -4,7 +4,7 @@ The theatre is several small programs around three that carry the sound: the pla
 the code is shell and standard-library Python, with numpy and scipy where signals are processed, some Lua inside mpv
 and plain JavaScript in the pages. There is no build step except the 3D player's.
 
-## Get everything running in ten minutes
+## Get everything running
 
 ```bash
 git clone https://github.com/praveenchandrahas/Software-Defined-Home-Theatre

@@ -26,7 +26,7 @@ pinned to `2a7d4b88` (1 November 2026); the kit and the two workflows have not c
 | seekthumbs | yes | yes | `seekthumbs` |
 | mpv-shelf | yes | yes | `mpv-shelf` |
 | mpv-object-audio | yes | yes | `mpv-object-audio` |
-| Foyer | yes (as its `package` job, after its own tests) | yes | `foyer` |
+| Foyer | yes (as its `package` job, beside its own tests) | yes | `foyer` |
 | Spatial-Lab | no: its own `test.yml`, and `tools/build-deb.sh` | no | `spatial-lab` |
 | mpv-3d-framepacking | no | no | none |
 
