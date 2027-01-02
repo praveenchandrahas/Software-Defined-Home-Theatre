@@ -5,7 +5,7 @@
 [![ci](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/actions/workflows/ci.yml/badge.svg)](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/actions/workflows/ci.yml)
 *The badge means: the packages build, install on a clean Ubuntu 24.04, pass the simulated tests and remove cleanly. It does not mean the software works on a real rig.*
 
-**Full docs site (the project's repositories, cross-linked): https://praveenchandrahas.github.io/Software-Defined-Home-Theatre/** — this README stays as the GitHub-facing copy; the content is the same, reused rather than duplicated by hand.
+**Docs site: https://praveenchandrahas.github.io/Software-Defined-Home-Theatre/**, with a [user guide](https://praveenchandrahas.github.io/Software-Defined-Home-Theatre/user/) (install the whole stack, first setup, day-to-day use, troubleshooting, commands, files and ports) and a [developer guide](https://praveenchandrahas.github.io/Software-Defined-Home-Theatre/dev/) (how the repositories fit together, the packaging kit and shared workflows, releases, testing). This README is the whole story on one page: the build log, the measurements and the graphs.
 
 **At a glance.** A Linux laptop decodes Dolby Atmos files live and renders the objects to a 5.1.2 speaker layout; a Logitech Z906 plus
 two ceiling speakers play them, and a projector shows the picture on a DIY screen with a 104 inch picture area. There is no AV receiver: CamillaDSP on the laptop does the

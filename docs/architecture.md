@@ -1,5 +1,8 @@
 # Architecture
 
+The audio path, the router and the measurement loop in detail, with the author's channel map. How all the
+repositories fit together, and what talks to what, is on [How it fits together](dev/architecture.md).
+
 ![System overview, every component](img/system-overview.png)
 
 *Every component, hardware and software. Dashed boxes are items to confirm (see [todo-fill-in](todo-fill-in.md)).*
@@ -17,7 +20,7 @@ The system has three parts that work together but can be understood separately:
 ```mermaid
 flowchart LR
     LIB["Media library (FUSE mount)"] --> MPV
-    subgraph MPV["mpv-atmos (mpv-omniphony 0.4.2)"]
+    subgraph MPV["mpv-object-audio (or the backup, mpv-atmos)"]
         BR["harletty-bridge: TrueHD / E-AC-3 Atmos decode"] --> OM["Omniphony: VBAP render to 5.1.2, 8 channels"]
     end
     OM --> PW["PipeWire node mpv, ports output_FL .. output_SR"]
@@ -102,13 +105,14 @@ stateDiagram-v2
 ### set-eq.py
 
 Generates the CamillaDSP YAML for a named preset, validates it with `camilladsp -c`, writes
-`~/.config/camilladsp/config.yml`, restarts `camilladsp.service`, waits for its ports, relinks, and restores the mpv
-route if mpv was routed through CamillaDSP. Presets and the alignment table live in the file (see
+`~/.config/camilladsp/config.yml`, and tells the running CamillaDSP to reload it in place (its ports and links stay). If
+that fails it restarts `camilladsp.service`, waits for its ports, relinks, and restores the mpv route if mpv was
+routed through CamillaDSP. Presets and the alignment table live in the file (see
 [tuning-log.md](tuning-log.md)). `--dry` prints the resulting response without touching anything.
 
 ### Foyer (reads only)
 
-[Foyer](https://github.com/praveenchandrahas/foyer), the theatre's front of house in the browser, sits beside the control plane, not in it. It reads theater-ctld's level stream and status (for its scores, receipts and Sound page) and mpv's IPC (position, volume, pauses); every switch it makes, including those of a blind test, is one of theater-ctld's own actions, so `eq` and the router stay the only things that change the audio path, and Foyer never answers theater-ctld's confirm question for you. Its room view only reads Omniphony's measured layout (`~/.config/omniphony/config.yaml`); Omniphony's OSC feed is not used. It also runs Omniphony's `orender` offline on sampled stretches of a file to render its sound lanes, starts and stops Spatial-Lab from its room page (never while a film plays), and, in its listening game, mutes and moves sources in Spatial-Lab and restores them afterwards. Nothing of Foyer is in the audio path. Its own page, [How Foyer connects to the theatre](https://github.com/praveenchandrahas/foyer/blob/main/docs/architecture.md), lists everything it reads and can change. Status: [status.md](status.md).
+[Foyer](https://github.com/praveenchandrahas/foyer), the theatre's front of house in the browser, sits beside the control plane, not in it. It reads theater-ctld's level stream and status (for its scores, receipts and Sound page) and mpv's IPC (position, volume, pauses); every switch it makes, including those of a blind test, is one of theater-ctld's own actions, so `eq` and the router stay the only things that change the audio path, and Foyer never answers theater-ctld's confirm question for you. Its room view only reads Omniphony's measured layout (`~/.config/omniphony/config.yaml`); Omniphony's OSC feed is not used. It also runs Omniphony's `orender` offline on sampled stretches of a file to render its sound lanes, starts and stops Spatial-Lab from its room page (never while a film plays), and, in its listening game, mutes and moves sources in Spatial-Lab and restores them afterwards. Nothing of Foyer is in the audio path. Its own page, [How Foyer connects to the theatre](https://praveenchandrahas.github.io/foyer/dev/connections/), lists everything it reads and can change. Status: [status.md](status.md).
 
 ### Boot sequence
 
