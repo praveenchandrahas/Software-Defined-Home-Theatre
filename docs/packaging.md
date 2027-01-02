@@ -12,10 +12,13 @@ What the packaging adds is a way to install the project parts without copying sc
 | `roomtone` | [Roomtone](https://github.com/praveenchandrahas/Roomtone) | `autocal`, `theater-ctld` (status page, 127.0.0.1 only), the mpv status overlay, the measurement scripts | `roomtone-setup` |
 | `seekthumbs` | [seekthumbs](https://github.com/praveenchandrahas/seekthumbs) | `seekthumbs`, its local web page (127.0.0.1 only), the mpv viewer script, a user unit for the watcher | `seekthumbs-setup` |
 | `mpv-shelf` | [mpv-shelf](https://github.com/praveenchandrahas/mpv-shelf) | `shelf-index`, `shelf.lua` | `mpv-shelf-setup` |
-
-**Spatial-Lab has its own `.deb`, outside this set.** the `spatial-lab_<version>_all.deb` is on [its release page](https://github.com/praveenchandrahas/Spatial-Lab/releases/latest) (built by `tools/build-deb.sh` in that repository; pure Python, uses the system `python3`, installs `/usr/bin/spatial-lab`; no setup command and no maintainer scripts). The author installed it with `apt` on the rig laptop on 2026-11-08 and uses it there (real sound; see the status page for what the first round of listening found). It is **not** in `versions.lock`, the `sdht` meta package or `install.sh`, so none of those fetch it and its checksum is not in this release's `SHA256SUMS`. It can also run from its repository (`python3 -m spatial_lab serve`, or `pip install -e .`).
 | `mpv-object-audio` | [mpv-object-audio](https://github.com/praveenchandrahas/mpv-object-audio) | the wrapper and the installer script **only** | `mpv-object-audio-install` |
 | `sdht` | this repository | meta package: depends on the exact versions above, `sdht-setup`, the documentation | `sdht-setup` |
+
+**Two more packages, outside this set.** Foyer and Spatial-Lab have their own `.deb` files on their own release pages, built by their own pipelines. Neither is in `versions.lock`, the `sdht` meta package or `install.sh`, so none of those fetch them and their checksums are not in this release's `SHA256SUMS`.
+
+- **Foyer**: `foyer_<version>_all.deb` on [its release page](https://github.com/praveenchandrahas/foyer/releases) (v0.1.0, a pre-release, 2027-01-02), built with the same packaging kit. It depends on `python3` and `ffmpeg`; `foyer service` is the per-user step. See [Foyer's install page](https://praveenchandrahas.github.io/foyer/).
+- **Spatial-Lab**: the `spatial-lab_<version>_all.deb` is on [its release page](https://github.com/praveenchandrahas/Spatial-Lab/releases/latest) (built by `tools/build-deb.sh` in that repository; pure Python, uses the system `python3`, installs `/usr/bin/spatial-lab`; no setup command and no maintainer scripts). The author installed it with `apt` on the rig laptop on 2026-11-08 and uses it there (real sound; see the status page for what the first round of listening found). It can also run from its repository (`python3 -m spatial_lab serve`, or `pip install -e .`).
 
 All are `Architecture: all` (shell, Python and Lua; no compiled code). Files go under `/usr` only: commands in `/usr/bin`, code in `/usr/lib/<package>`, user units in `/usr/lib/systemd/user`, documentation and examples in `/usr/share/doc/<package>`.
 

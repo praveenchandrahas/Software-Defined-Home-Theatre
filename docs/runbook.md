@@ -1,5 +1,9 @@
 # Runbook: using and looking after the system
 
+!!! note "Commands from a checkout"
+    This page uses linux-theater-dsp's scripts from a checkout (`./scripts/set-eq.py`). With the packages the same
+    program is `theater-set-eq`, with the same options. The everyday overview is [Day to day](user/daily.md).
+
 ## Everyday
 
 | I want to... | Do this |
@@ -41,12 +45,12 @@ raise the Z906 knob slightly with EQ on before judging, or judge at matched leve
 
 `--align=bed` adds the per-speaker delays and trims for FL FR FC LFE SL SR and leaves the heights alone.
 `--invert=FC` flips a speaker's polarity (not needed: pair tests showed all speakers in phase).
-Each run validates the config first, then restarts CamillaDSP and relinks. If anything fails, the router falls back to the direct route.
+Each run validates the config first, then tells CamillaDSP to reload it in place (its ports and links stay; `SETEQ_RELOAD=restart` forces a full restart and relink, which is also the fallback). If anything fails, it falls back to the direct route.
 
 ## Upmix presets (stereo and 5.1 to 5.1.2)
 
 `./scripts/set-eq.py --upmix=stereo[:voice|balanced|wide]` or `--upmix=bed[:subtle|balanced|wide]` gives the standing profile plus the upmix
-(no other flags needed). `./scripts/set-eq.py --default` goes back to film mode. Each switch restarts CamillaDSP, so do it between films, and
+(no other flags needed). `./scripts/set-eq.py --default` goes back to film mode. Each switch reloads CamillaDSP, so do it between films, and
 return to `--default` before an Atmos film (mpv's own 5.1.2 output must not pass through an upmix).
 
 | Job | For | What it does |
@@ -74,7 +78,7 @@ The router daemon picks the profile from what is playing; nothing to type. `eq m
 mpv wins when both play, so a Chrome ping (WhatsApp, say) during a film changes nothing and goes to the default sink untouched. Chrome must keep playing for `THEATER_APP_GRACE` (4 s) before it counts, so a ping with nothing else playing does not restart CamillaDSP. The source is read from mpv's IPC socket (`current-tracks/audio`: codec profile and channel count), so mpv needs
 `input-ipc-server`; `mpv-atmos` passes it and also runs `eq prepare FILE` before starting mpv, so the right profile is already active and nothing switches
 mid-film. For plain `mpv`, put `input-ipc-server=/run/user/1000/theater-mpv.sock` in `~/.config/mpv/mpv.conf` (use your own UID).
-If mpv does not report a track within 8 s the router assumes `film`. A switch restarts CamillaDSP (about a second of silence) and is rate-limited to one per 8 s.
+If mpv does not report a track within 8 s the router assumes `film`. A switch reloads CamillaDSP's configuration (a full restart, about a second of silence, only if the reload fails) and is rate-limited to one per 8 s.
 
 ### Adaptive stereo upmix (the engine)
 

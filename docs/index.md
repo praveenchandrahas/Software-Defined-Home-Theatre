@@ -1,23 +1,81 @@
+---
+hide:
+  - navigation
+---
+
 # Software-defined home theatre (Linux, Atmos 5.1.2)
 
 ![Software-Defined Home Theatre: the four parts of the project (mpv-object-audio, linux-theater-dsp, Roomtone, and the supporting utilities mpv-shelf and seekthumbs) around a 5.1.2 room. Illustrative artwork, not a photograph or a measurement.](img/cover.png)
 
-**At a glance.** A Linux laptop decodes Dolby Atmos files live and renders the objects to a 5.1.2 speaker layout; a Logitech Z906 plus
-two ceiling speakers play them, and a projector shows the picture on a DIY screen with a 104 inch picture area. There is no AV receiver: CamillaDSP on the laptop does the
-EQ, delays and trims, and the amplifiers only amplify.
+**A Linux laptop in place of an AV receiver.** It decodes Dolby Atmos and DTS:X films live and renders their sound
+objects to a 5.1.2 speaker layout; CamillaDSP, on the same laptop, does the room correction (bass EQ, delays, level
+trims) that a receiver would; the amplifiers only amplify. A projector shows the picture, 3D Blu-rays play as
+frame-packed 3D, and a page in the browser runs the film library and keeps a record of every showing.
 
-**For:** people building a similar Linux Atmos setup, or checking how it was tuned. This is a build log and a set of open tools; pre-release, experimental and used on one rig, not a finished product.
+It is one project in several repositories. This site ties them together: what each part does, how to install and use
+the whole theatre, and how the parts fit for anyone changing them.
 
-**Needs:** Kubuntu 24.04, PipeWire, Omniphony, harletty-bridge, a patched mpv, CamillaDSP and a 7.1 USB interface — see [Install](installation.md).
+<div class="grid cards" markdown>
 
-**Built and run on:** a TIMI Mi NoteBook Ultra (Core i5-11300H, 15.4 GB RAM, Iris Xe) with Kubuntu 24.04 (Ubuntu 24.04.5, kernel 7.0.0-38), PipeWire 1.0.5, CamillaDSP 4.1.3, Omniphony engine v0.8.0, harletty-bridge v0.10.0 and mpv 0.42.0 (the player since 2026-12-20). Every version, with paths and checksums: [Install](installation.md#2-player-stack).
+-   **Using the theatre**
 
-**Status:** everything on this site was measured at one seat, in one room, with one microphone. See [Status and what's verified](status.md) before relying on any number. The analysis
-code that produced the numbers was written with an AI assistant. It was checked against simulated rooms and REW exports and used on real recordings in the author's room, but it has not
-been repeated by another person or a second tool — see [Authorship](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre#authorship-and-licence) in the repository README.
+    ---
 
-Room: about 10 x 10 ft, light-controlled and acoustically treated, with no space behind the seat for rear speakers, so **5.1.2 is the
-largest layout used here** (7.1.4 and 5.1.4 are deliberately not used).
+    Install the packages, set up the room correction and the player, and watch a film. Day-to-day commands, what to
+    do when there is no sound, and where everything lives.
+
+    [:octicons-arrow-right-24: Start here](user/index.md)
+
+-   **Developing the theatre**
+
+    ---
+
+    The signal path and the control path across the repositories, who talks to whom and over what, the shared
+    packaging kit and workflows, releases and tests.
+
+    [:octicons-arrow-right-24: For developers](dev/index.md)
+
+</div>
+
+## The parts
+
+| Part | What it does |
+|---|---|
+| [mpv-object-audio](repos.md#mpv-object-audio) | The player: mpv with the Omniphony object renderer and the harletty-bridge decoders, installed from their releases, with the projector's picture settings |
+| [linux-theater-dsp](repos.md#linux-theater-dsp) | Keeps the player routed through CamillaDSP, picks the room-correction profile for what is playing, and gives you the `eq` switch |
+| [Roomtone](repos.md#roomtone) | Measures the room and proposes a correction (`autocal`); a local status and control page; a status overlay in the player |
+| [Foyer](repos.md#foyer) | The front of house in the browser: the library, the best copy of each film, scenes and shows, and a record of what the room did |
+| [seekthumbs](repos.md#seekthumbs) | Thumbnails on the player's seek bar, for a library on a slow network mount |
+| [mpv-shelf](repos.md#mpv-shelf) | A poster-grid film browser inside the player |
+| [Spatial-Lab](repos.md#spatial-lab) | A 3D listening test bench: drag a sound around the room and hear it on the real speakers |
+| [mpv-3d-framepacking](repos.md#mpv-3d-framepacking) | A second player that sends 3D Blu-rays to the projector as frame-packed 3D |
+
+## Install
+
+On Ubuntu 24.04, download `install.sh` and `SHA256SUMS` from the
+[latest release](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/releases), check and read it,
+then run it:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+less install.sh && bash install.sh --dry-run && bash install.sh
+```
+
+The whole procedure, and the parts that are separate downloads, are on the [Install](user/install.md) page.
+
+!!! warning "Experimental, one room, honest about it"
+    This is a build log and a set of open tools, used every day in one room (about 10 x 10 ft, 5.1.2, a Logitech
+    Z906 and two ceiling speakers, a BenQ W1070 projector). The packages are pre-releases; they install and remove
+    cleanly on a fresh Ubuntu in CI, but nobody has tried them on a second machine. Every measurement was made at one
+    seat with one microphone, and the analysis code was written with an AI assistant. Before relying on anything,
+    read [Status and what's verified](status.md).
+
+## Where to go next
+
+- **[Using the theatre](user/index.md)**: install, first setup, day to day, troubleshooting, reference.
+- **[Developing the theatre](dev/index.md)**: how the parts fit, the packaging kit, releases, tests.
+- **[Status and what's verified](status.md)**: what has been measured and checked on the rig, and what is still open.
+- **[The intro film](intro.md)**: an 85 second cinematic for the 5.1.2 rig, generated from code.
 
 ## Credits
 
@@ -34,16 +92,9 @@ work of others, and everything here stands on it:
 - Also used: [mpv](https://mpv.io), [libplacebo](https://code.videolan.org/videolan/libplacebo), [PipeWire](https://pipewire.org),
   [CamillaDSP](https://github.com/HEnquist/camilladsp), [Room EQ Wizard](https://www.roomeqwizard.com), and
   [Cavern](https://github.com/VoidXH/Cavern) (used for offline rendering before the live path existed).
+- **3D:** MVC decoding is Dom Cobley's (popcornmix) [FFmpeg `mvc_work` branch](https://github.com/popcornmix/FFmpeg/tree/mvc_work);
+  disc access is [libbluray](https://code.videolan.org/videolan/libbluray). Film details and posters in Foyer come from
+  [TMDB](https://www.themoviedb.org) (this product uses the TMDB API but is not endorsed or certified by TMDB).
 
-## Where to go next
-
-- **[The repositories](repos.md)** — the nine-repo map, and each one's own docs site.
-- **[Install](installation.md)** — the packaged `.deb` install, and what a from-source build needs.
-- **[Architecture](architecture.md)** and **[Technical write-up](technical-writeup.md)** — how the signal actually flows, end to end.
-- **[Spatial-Lab](spatial-lab.md)** — the 3D listening test bench: drag a sound around the room and hear it on the real speakers.
-- **[The intro film](intro.md)** — an 85 second cinematic for the 5.1.2 rig, generated from code (not yet played on the rig).
-- **[Status and what's verified](status.md)** — what's measured, what's still open.
-- **[Troubleshooting](troubleshooting.md)**.
-
-The full build log, every number and every graph, is in this repository's own `docs/` folder and its
-[README](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre) — this site reuses that content rather than duplicating it by hand.
+The build log, every number and every graph are under [Records](status.md); the repository
+[README](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre) tells the whole story on one page.

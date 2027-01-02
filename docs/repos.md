@@ -1,38 +1,122 @@
 # The repositories
 
-It is one project in nine repositories (split from a single repository on 2026-10-25, history preserved in each; mpv-shelf was added on 2026-10-26, Spatial-Lab, written new, on 2026-11-08, the 3D player on 2026-12-21 and Foyer on 2026-12-22).
-This one, **sdht**, is the front door: the build log, documentation, results and graphs. Each repository now also has its own docs site (install
-and usage reused from that repository's own README, not duplicated here).
-
-| Repository | What it is | Docs site |
-|---|---|---|
-| **[sdht](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre)** (this one) | documentation, build log, measurements' results and graphs, `preflight` health report, `clone-all.sh` / `test-all.sh` / `check-installed.sh`, the figure scripts, the intro film's source | you're on it |
-| **[linux-theater-dsp](https://github.com/praveenchandrahas/linux-theater-dsp)** | `eq` / `theater-route` (PipeWire routing), `set-eq.py` (CamillaDSP profiles: bass EQ, delays, trims, bass management), the stereo and 5.1-bed upmixers (`upmix.py`), the adaptive ambience engine (`upmix_engine.py`) with its offline test harness (`tools/upmixtest`), the systemd units, router tests | [docs](https://praveenchandrahas.github.io/linux-theater-dsp/) |
-| **[mpv-object-audio](https://github.com/praveenchandrahas/mpv-object-audio)** | installer and wrapper for the live Atmos / DTS:X player (Omniphony, harletty-bridge, patched mpv) | [docs](https://praveenchandrahas.github.io/mpv-object-audio/) |
-| **[seekthumbs](https://github.com/praveenchandrahas/seekthumbs)** | seek-bar thumbnails for a read-only film library (an rclone or debrid mount): built when you play a film, as a batch, or from a local web page where you tick the films and start, pause and stop; one set shared by the releases of a film; and the mpv viewer script; and thumbnails for a film streamed over http(s), built while it plays and dropped when mpv closes (since 2026-11-26). Now (2026-11-08): about 1.7 MB read per thumbnail and 88 to 315 s per 4K film on the author's rig, from tens to hundreds of MB and 12 to 25 minutes or more before | [docs](https://praveenchandrahas.github.io/seekthumbs/) |
-| **[mpv-shelf](https://github.com/praveenchandrahas/mpv-shelf)** | a Netflix-style film browser inside mpv (poster grid, Continue Watching, search, title pages) over the same library folder; plays by file path | [docs](https://praveenchandrahas.github.io/mpv-shelf/) |
-| **[Roomtone](https://github.com/praveenchandrahas/Roomtone)** | `autocal` (measure the room through CamillaDSP and propose a correction), test signals, recording procedures and analysers (sweep, sub, dialogue, reflections, soundbar comparison, second-sub drift), microphone calibration (`miccal.py`), REW data, the local control page (live per-speaker levels on a 5.1.2 plan, EQ and profile controls, an autocal page) and the mpv status overlay (key **C**) | [docs](https://praveenchandrahas.github.io/Roomtone/) |
-| **[Spatial-Lab](https://github.com/praveenchandrahas/Spatial-Lab)** | an interactive 3D test bench: drag a sound object around a model of the room in a web page and hear it move on the real speakers (VBAP panning in 3D including the heights, distance cues, per-speaker delay and polarity for phantom-image demonstrations, correlated against decorrelated noise, preset and recorded paths, an identify-each-speaker mode); a local Python engine plays through PipeWire either straight to the interface or through CamillaDSP, starts muted and has a level ceiling. Needs none of the other repositories. Has its own `.deb` (release page of that repository, not part of the `sdht` meta package) | [docs](https://praveenchandrahas.github.io/Spatial-Lab/) |
-| **[mpv-3d-framepacking](https://github.com/praveenchandrahas/mpv-3d-framepacking)** | the 3D player, `mpv-object-audio-3d`: the same mpv as `mpv-object-audio` with four patches and an FFmpeg build that decodes MVC, so 3D Blu-ray (MVC) plays as full-resolution frame-packed HDMI 1.4 3D, and side-by-side or over-under files switch the display into 3D too. It plays from a normal Plasma desktop by borrowing the projector through a DRM lease and handing it back afterwards, with Atmos through Omniphony as usual. `mpv-object-audio` hands 3D films and discs to it on its own (since 2026-12-21) | no docs site yet (README) |
-| **[Foyer](https://github.com/praveenchandrahas/foyer)** | the theatre's front of house, in the browser (`http://127.0.0.1:8686`; one Python process, standard library only; heavier parts are optional local helpers started on demand). It runs the library: posters and details from TMDB, search and filters by picture and sound format, Continue Watching (shared with mpv-shelf), My List, and the best version of each film chosen from its actual audio tracks (an original DTS-HD MA mix over an added Atmos remix, for example), played through `mpv-object-audio`. It keeps a record of the room: a second-by-second score of what each speaker was sent and a receipt per showing, read from theater-ctld; sound lanes rendered offline from the file with Omniphony; a picture lane from the seekthumbs previews; the room drawn from Omniphony's measured layout; blind tests (EQ on/off, two upmix flavours); and a ticket wall of every showing with the room's records. It puts on a show: saved scenes (your own scene book, placed by thumbnail fingerprints, or Gemini Vision with your key), a reel, an evening programme with an interval, a five-minute guest tour with captions on the projector, a dimmed booth view, Spatial-Lab started from the room page, and a listening game on the real speakers. It understands the films, on this computer only: find a scene by describing it (SigLIP 2 or CLIP over the thumbnails), and, as research only, the cast named on a paused frame and one actor followed across the library (InsightFace). It reads theater-ctld, mpv and Omniphony's layout and switches only through theater-ctld's own actions; nothing of it is in the audio path. Much of the newest part is tested only with stand-ins (see [status](status.md)) | no docs site yet (README) |
+The theatre is one project in nine repositories, all Apache-2.0, all under
+[github.com/praveenchandrahas](https://github.com/praveenchandrahas). It was split from a single repository on
+2026-10-25 (history kept in each; see [the split](repo-split.md)); mpv-shelf was added on 2026-10-26, Spatial-Lab on
+2026-11-08, the 3D player on 2026-12-21 and Foyer on 2026-12-22.
 
 ![One project, nine repositories: every component placed in the repository that holds it](img/ecosystem-map.png)
 
-*Every component in the repository that holds it. Grey boxes are other people's software or hardware.*
+*Every component in the repository that holds it. Grey boxes are other people's software or hardware. Redraw with
+`tools/make-ecosystem-map.py`.*
 
-**Spin-off: [Movie as Code](https://github.com/praveenchandrahas/Movie-as-Code).** Not part of the theatre's stack: a kit and playbook for making short films the way the two showcase films here were made (a person directs, an AI writes the Blender code; one timeline, hidden-join long takes, HDR10, a cost-capped GPU render). The intro film and film II (*One Drop*) in this repository are its showreel; they keep their own copies of the tools.
+## At a glance
 
-**Why not just EasyEffects or PipeWire's upmix?** They target standard layouts and sit outside the room correction; this rig is 5.1.2 with measured
-per-speaker delays, trims and EQ, so the upmixer is written as CamillaDSP blocks in front of that chain. The comparison, and what the upmixers do
-not do, is in the [linux-theater-dsp docs](https://praveenchandrahas.github.io/linux-theater-dsp/).
+| Repository | Package | How you get it | Docs |
+|---|---|---|---|
+| [Software-Defined-Home-Theatre](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre) (this one, "sdht") | `sdht` | `install.sh` | this site |
+| [linux-theater-dsp](https://github.com/praveenchandrahas/linux-theater-dsp) | `linux-theater-dsp` | `install.sh` | [site](https://praveenchandrahas.github.io/linux-theater-dsp/) |
+| [mpv-object-audio](https://github.com/praveenchandrahas/mpv-object-audio) | `mpv-object-audio` | `install.sh` | [site](https://praveenchandrahas.github.io/mpv-object-audio/) |
+| [Roomtone](https://github.com/praveenchandrahas/Roomtone) | `roomtone` | `install.sh` | [site](https://praveenchandrahas.github.io/Roomtone/) |
+| [seekthumbs](https://github.com/praveenchandrahas/seekthumbs) | `seekthumbs` | `install.sh` | [site](https://praveenchandrahas.github.io/seekthumbs/) |
+| [mpv-shelf](https://github.com/praveenchandrahas/mpv-shelf) | `mpv-shelf` | `install.sh` | [site](https://praveenchandrahas.github.io/mpv-shelf/) |
+| [Foyer](https://github.com/praveenchandrahas/foyer) | `foyer` | its own release (v0.1.0, a pre-release) | [site](https://praveenchandrahas.github.io/foyer/) |
+| [Spatial-Lab](https://github.com/praveenchandrahas/Spatial-Lab) | `spatial-lab` | its own release (0.1.1) | [site](https://praveenchandrahas.github.io/Spatial-Lab/) |
+| [mpv-3d-framepacking](https://github.com/praveenchandrahas/mpv-3d-framepacking) | none | built from source | its README |
 
-Clone them all side by side with `./scripts/clone-all.sh` (they find each other by folder name; `SDHT_WORKSPACE` overrides). Details:
-[docs/repo-split.md](https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/blob/main/docs/repo-split.md) in the repository.
+"`install.sh`" means the umbrella release installs it, at the version pinned in `versions.lock`; see
+[Install](user/install.md).
 
-**Words used across these sites.** *Remux*: a lossless copy of a disc's video and audio streams in a new file.
-*Bed* and *heights*: the five ear-level speakers and the two ceiling speakers. *LFE*: the sub channel. *VBAP*: the panning method Omniphony uses to
-place objects between speakers. *OSC*: the network control protocol Omniphony uses. *LR4*: a 24 dB per octave crossover filter. *`drone2`*,
-*`thump20x`*, *`tight20x`*: named bass EQ presets (`drone2` is the one in use). *Standing profile*: the settings applied at every start. *STI*,
-*C50*, *RT60*: speech-intelligibility, clarity and reverberation measures. *BS.1116*: the ITU-R listening-room recommendation whose early-reflection
-limit (-10 dB) is used here. *Hot sub run*: the sub test repeated at higher level. *Dolby Amaze*: Dolby's Atmos demo clip. *Bar test*: a kit for
-comparing the rig with a soundbar.
+## sdht
+
+This repository. It holds no part of the audio path: it ties the others together. The one-script installer
+(`install.sh`) and the `sdht` meta package, which depends on the exact versions of the five packaged components and
+ships `sdht-setup` to run their per-user setup in one go; the packaging kit and the reusable CI and release workflows
+every component uses; read-only checks of a running rig (`scripts/preflight`, `scripts/check-installed.sh`); the
+build log, the measurements and their graphs; and the source of two short showcase films.
+
+## linux-theater-dsp
+
+The room correction's plumbing. A small daemon, `theater-route`, polls PipeWire twice a second and links the
+player's channels into CamillaDSP, building the new links before it removes the old ones so there is no gap; if
+CamillaDSP is not ready it routes the player straight to the interface rather than leave you in silence. It also
+picks a CamillaDSP profile for what is playing: no upmix for Atmos and DTS:X, a 5.1-to-5.1.2 upmix for 5.1 films, a
+stereo upmix for two-channel sources (Chrome included). `set-eq.py` (packaged as `theater-set-eq`) writes the
+CamillaDSP configuration: bass EQ presets, delays, trims, height bass management and the upmix stage.
+`roomtone-layout` describes your speakers. You use it through one command, `eq`.
+
+## mpv-object-audio
+
+The player. Its installer downloads other people's releases into your home folder: the mpv-omniphony player (an
+AppImage, unpacked), Omniphony's engine and harletty-bridge's three decoder bridges, checks each against the sha256
+GitHub publishes, and installs them only if the new player loads the engine and all three bridges. The
+`mpv-object-audio` command runs that mpv with the projector's picture settings, its own configuration folder, the
+IPC socket the rest of the theatre listens on, a disk cache for network files, and `eq ensure` / `eq prepare` so the
+right profile is active before the film starts. It hands 3D films to the 3D player by itself.
+
+## Roomtone
+
+Measurement. `autocal` plays sweeps through the live CamillaDSP chain, records a measurement microphone, and
+proposes delays, trims, polarity, bass EQ and height tone; `autocal apply` installs a proposal for a 60-second trial
+that undoes itself unless you keep it. `theater-ctld` is the status and control page on `http://127.0.0.1:8765`: live
+per-speaker levels, the `eq` switches, autocal runs and the speaker layout. An mpv overlay shows the same status
+inside the player. It also holds the analysis kits, REW data and the resource logger the records were made with.
+
+## Foyer
+
+The front of house, in the browser at `http://127.0.0.1:8686`. It runs the library: posters and details from TMDB,
+search and filters by picture and sound format, Continue Watching (shared with mpv-shelf), and the best copy of each
+film chosen from its actual audio tracks, played in mpv-object-audio. It keeps a record of the room: a score of what
+each speaker was sent and a receipt per showing, read from theater-ctld. It puts on a show: saved scenes, a reel, a
+guest tour, a booth view. It switches the rig only through theater-ctld's own actions; nothing of it is in the audio
+path. One Python process, standard library only; heavier parts are optional local helpers. Much of the newest part is
+tested only with stand-ins: its README's Status section says which.
+
+## seekthumbs
+
+Seek-bar thumbnails for a library on a read-only network mount. It builds small thumbnail packs in a store of its
+own, reading as little of each film as it can, pausing while a player runs and when the mount misbehaves, within a
+daily read budget. A viewer script shows them on the uosc seek bar in mpv. Builds run in the background, when a film
+is first played, from a local page (`seekthumbs serve`), or live for a streamed film.
+
+## mpv-shelf
+
+A film browser inside the player (<kbd>Ctrl</kbd>+<kbd>b</kbd>): a poster grid with Continue Watching, search, sort
+and seasons. `shelf-index` lists the library without opening the files and, with a TMDB key, fetches posters. It
+plays by the real file path, so seekthumbs and the profile detection keep working.
+
+## Spatial-Lab
+
+A listening test bench, not a film tool. A web page shows a model of the room; drag a sound object around it and
+hear it move on the real speakers (3D VBAP including the heights, distance cues, per-speaker delay and polarity). A
+local engine plays through PipeWire, straight to the interface or through CamillaDSP, starts muted, fades in and has
+a level ceiling. It needs none of the other repositories. More in [Spatial-Lab in the theatre](spatial-lab.md).
+
+## mpv-3d-framepacking
+
+The 3D player, `mpv-object-audio-3d`: the same mpv with four patches and an FFmpeg that decodes MVC, so 3D Blu-rays
+and side-by-side or over-under files play as frame-packed HDMI 1.4 3D, with Atmos through Omniphony as usual. From a
+Plasma desktop it borrows the projector through a DRM lease, which needs a small root helper
+(`install-lease-setup.sh`) installed once. It is built from source into its checkout; there is no package.
+
+## Outside the theatre
+
+**[Movie as Code](https://github.com/praveenchandrahas/Movie-as-Code)** is a spin-off, not part of the stack: a kit for
+making short films the way the two showcase films in this repository were made. The films keep their own copies of
+the tools.
+
+**Why not EasyEffects or PipeWire's own upmix?** They target standard layouts and sit outside the room correction;
+this rig is 5.1.2 with measured per-speaker delays, trims and EQ, so the upmix is written as CamillaDSP blocks in
+front of that chain. The comparison is in the
+[linux-theater-dsp docs](https://praveenchandrahas.github.io/linux-theater-dsp/).
+
+## Words used across these sites
+
+*Remux*: a lossless copy of a disc's video and audio streams in a new file. *Bed* and *heights*: the five ear-level
+speakers and the two ceiling speakers. *LFE*: the sub channel. *VBAP*: the panning method Omniphony uses to place
+objects between speakers. *OSC*: the network control protocol Omniphony uses. *LR4*: a 24 dB per octave crossover
+filter. *`drone2`*, *`thump20x`*, *`tight20x`*: named bass EQ presets (`drone2` is the one in use). *Standing
+profile*: the settings applied at every start. *STI*, *C50*, *RT60*: speech-intelligibility, clarity and
+reverberation measures. *BS.1116*: the ITU-R listening-room recommendation whose early-reflection limit (-10 dB) is
+used here. *Hot sub run*: the sub test repeated at higher level. *Dolby Amaze*: Dolby's Atmos demo clip. *Bar test*: a
+kit for comparing the rig with a soundbar.

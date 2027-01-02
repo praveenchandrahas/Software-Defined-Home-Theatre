@@ -1,8 +1,15 @@
 site_name: Software-defined home theatre
 site_description: A Linux laptop decodes Dolby Atmos live and renders it to a 5.1.2 room; no AV receiver, CamillaDSP does the EQ, delays and trims.
+site_url: https://praveenchandrahas.github.io/Software-Defined-Home-Theatre/
 repo_url: https://github.com/praveenchandrahas/Software-Defined-Home-Theatre
 repo_name: praveenchandrahas/Software-Defined-Home-Theatre
+edit_uri: edit/main/docs/
 docs_dir: docs
+validation:
+  links:
+    absolute_links: warn
+    unrecognized_links: warn
+    anchors: warn
 theme:
   name: material
   palette:
@@ -14,33 +21,74 @@ theme:
       scheme: slate
       primary: black
       toggle: {icon: material/brightness-4, name: Switch to light mode}
-  features: [navigation.instant, navigation.sections, navigation.top, toc.integrate, content.code.copy]
+  features: [navigation.instant, navigation.tabs, navigation.sections, navigation.top, navigation.footer, navigation.indexes, search.suggest, search.highlight, toc.follow, content.code.copy, content.action.edit]
 markdown_extensions:
   - admonition
+  - attr_list
+  - md_in_html
   - pymdownx.details
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed: {alternate_style: true}
+  - pymdownx.keys
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - tables
   - toc:
       permalink: true
 nav:
   - Home: index.md
-  - The repositories: repos.md
-  - Install:
-      - Quick start / packaged install: installation.md
-      - Packaging details: packaging.md
-      - Stremio streams in mpv-object-audio: stremio-handoff.md
-  - How it's built:
-      - Architecture: architecture.md
-      - Technical write-up: technical-writeup.md
-      - Spatial-Lab (3D listening test bench): spatial-lab.md
-  - The intro film: intro.md
-  - Tuning and calibration:
+  - Using the theatre:
+      - user/index.md
+      - The parts: repos.md
+      - Install: user/install.md
+      - First setup: user/first-setup.md
+      - Day to day: user/daily.md
+      - Presets, upmix and services: runbook.md
+      - Stremio streams in the player: stremio-handoff.md
+      - Troubleshooting: troubleshooting.md
+      - Reference:
+          - Commands: user/commands.md
+          - Files, ports and services: user/files.md
+          - Packages and the installer: packaging.md
+          - Rebuild checklist: rebuild-checklist.md
+  - Developing the theatre:
+      - dev/index.md
+      - How it fits together: dev/architecture.md
+      - The audio path in detail: architecture.md
+      - Working across the repositories: dev/workspace.md
+      - Code map: dev/code-map.md
+      - The packaging kit: dev/packaging-kit.md
+      - Reusable workflows and CI: dev/workflows.md
+      - Release process: release-process.md
+      - Testing: dev/testing.md
+      - Conventions: dev/conventions.md
+  - Records:
+      - Status and what's verified: status.md
+      - Versions and installs on the rig: installation.md
+      - Things only the owner can fill in: todo-fill-in.md
       - Tuning log: tuning-log.md
       - Speaker alignment: alignment.md
-  - Status and what's verified: status.md
-  - Troubleshooting: troubleshooting.md
-  - Roadmap: roadmap.md
-  - Design notes and comparisons:
-      - VBAP vs Cavernize (why a live object renderer, not offline rendering): vbap-vs-cavernize.md
-      - This stack vs. the frontier (what's novel, what isn't): stack-vs-frontier.md
-      - Atmos without an AV receiver, alternatives considered: atmos-without-avr-alternatives.md
+      - Decisions: decisions.md
+      - Roadmap: roadmap.md
+      - Technical write-up: technical-writeup.md
+      - Spatial-Lab in the theatre: spatial-lab.md
+      - The intro film: intro.md
+      - The repository split: repo-split.md
+      - Script ages: script-ages.md
+      - Plans:
+          - Autocal: plans/autocal-plan.md
+          - The control page: plans/gui-plan.md
+      - Graphs: graphs/README.md
+      - Resource logs:
+          - Hover run A (29 Oct): data/resource-log-20261029-hoverA-summary.md
+          - Hover run B1 (29 Oct): data/resource-log-20261029-hoverB1-summary.md
+      - Design notes:
+          - VBAP vs Cavernize: vbap-vs-cavernize.md
+          - This stack vs. the frontier: stack-vs-frontier.md
+          - Atmos without an AV receiver: atmos-without-avr-alternatives.md
+  - Changelog: https://github.com/praveenchandrahas/Software-Defined-Home-Theatre/blob/main/CHANGELOG.md
