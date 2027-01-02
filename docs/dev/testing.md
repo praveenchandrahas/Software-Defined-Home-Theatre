@@ -43,11 +43,11 @@ find. The 3D player has no automated tests.
 | Foyer | every module, with `-W error::ResourceWarning` | small socket and HTTP servers for mpv and theater-ctld; fake helpers | Python 3.10+ |
 
 !!! warning "Not every suite is sealed off from the machine it runs on"
-    On the theatre itself, don't run `test-all.sh` while a film plays. linux-theater-dsp's router test calls the
-    router's `manage()` before it replaces the service helpers with stand-ins (`tests/test_router.py`, the block of
-    "manage:" checks), so it can run the real `systemctl --user start` or `stop theater-upmix.service`. Roomtone's
-    tests read the real autocal trial file in one place, and seekthumbs' tests keep the CPU busy with ffmpeg encodes.
-    Run them on a development machine, or when nothing plays.
+    On the theatre itself, don't run `test-all.sh` while a film plays. Roomtone's tests read the real autocal trial
+    file in one place, and seekthumbs' tests keep the CPU busy with ffmpeg encodes and look for a running player.
+    Run them on a development machine, or when nothing plays. (linux-theater-dsp's router test used to be able to
+    start or stop the real `theater-upmix.service`; since January 2027 it stands in for every real program before its
+    first check, and a tripwire fails the run if one is reached.)
 
 ## What CI runs
 
