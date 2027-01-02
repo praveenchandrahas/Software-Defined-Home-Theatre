@@ -1,7 +1,11 @@
 # First setup
 
-From installed packages to a first film through the room correction. It takes about half an hour, without the
-measuring. Every step that changes something has a way to see it first.
+From installed packages to a first film through the room correction. Every step that changes something has a way to
+see it first.
+
+!!! note "Written from the code"
+    This sequence is put together from what each setup command does. It has not yet been walked through from start
+    to finish on a machine other than the author's.
 
 Before you start: the packages and CamillaDSP are [installed](install.md), the audio interface is plugged in, and
 `~/.local/bin` is on your `PATH` (`install.sh` says so if it isn't).
@@ -58,7 +62,8 @@ theater-set-eq                       # writes ~/.config/camilladsp/config.yml, c
 systemctl --user enable camilladsp.service
 ```
 
-With a layout of your own this is a **neutral** profile: a flat bass set, no delays, no trims, no height tone. The
+With a layout of your own (one from `--detect`, or any preset but 5.1.2, which is the author's room) this is a
+**neutral** profile: a flat bass set, no delays, no trims, no height tone. The
 correction comes from [measuring your room](daily.md#measuring-the-room). If the check fails, it prints
 `Config check FAILED, nothing changed:` and the reason.
 
